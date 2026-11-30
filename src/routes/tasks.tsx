@@ -4,12 +4,14 @@ import {
   useNavigate,
   useRouter,
 } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import { TaskManager } from '../components/TaskManager'
 import { SidebarCalendar } from '../components/SidebarCalendar'
 import {
   dashboardSearchSchema,
   loadDashboard,
 } from '../lib/dashboard-data'
+import { leaveBoardShareAction } from '../server/todo.server'
 
 export const Route = createFileRoute('/tasks')({
   validateSearch: dashboardSearchSchema,
@@ -29,6 +31,34 @@ function TasksRoute() {
     ? sharing.sharedBoards.find((share) => share.user.id === query.board)
     : undefined
   const canEditBoard = !isSharedBoard || selectedBoardShare?.role === 'EDITOR'
+  const [leavingBoard, setLeavingBoard] = useState(false)
+  const [leaveError, setLeaveError] = useState('')
+  const [isHydrated, setIsHydrated] = useState(false)
+  const router = useRouter()
+  useEffect(() => {
+    setIsHydrated(true)
+  }, [])
+
+  async function handleLeaveBoard() {
+    if (!selectedBoardShare || leavingBoard) {
+      return
+    }
+
+    setLeavingBoard(true)
+    setLeaveError('')
+
+    try {
+      await leaveBoardShareAction({ data: { id: selectedBoardShare.id } })
+      await navigate({
+        search: (previous) => ({ ...previous, board: undefined, page: 1 }),
+      })
+      await router.invalidate()
+    } catch {
+      setLeaveError('Could not leave this board. Please try again.')
+    } finally {
+      setLeavingBoard(false)
+    }
+  }
 
   return (
     <div className="app-shell">
@@ -121,10 +151,23 @@ function TasksRoute() {
                   : 'Keep every task organized in one focused view.'}
               </p>
             </div>
-            <Link className="secondary-link" to="/" search={query}>
-              View overview
-            </Link>
+            <div className="welcome-actions">
+              <Link className="secondary-link" to="/" search={query}>
+                View overview
+              </Link>
+              {isSharedBoard && selectedBoardShare && (
+                <button
+                  className="secondary-link"
+                  disabled={!isHydrated || leavingBoard}
+                  onClick={() => void handleLeaveBoard()}
+                  type="button"
+                >
+                  {leavingBoard ? 'Leaving…' : 'Leave board'}
+                </button>
+              )}
+            </div>
           </section>
+          {leaveError && <p className="sharing-error" role="alert">{leaveError}</p>}
           <TaskManager
             canEditBoard={canEditBoard}
             dashboard={dashboard}

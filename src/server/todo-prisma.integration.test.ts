@@ -11,6 +11,13 @@ import {
   updateBoardTodos,
 } from './todo-operations'
 import { createTodoRepository } from './todo-prisma-repository'
+import {
+  cancelBoardInvitation,
+  changeBoardShareRole,
+  leaveBoardShare,
+  revokeBoardShare,
+} from './board-sharing'
+import { createBoardSharingRepository } from './board-sharing-prisma-repository'
 
 const databaseUrl = process.env.TEST_DATABASE_URL
 
@@ -352,6 +359,163 @@ test(
         await prisma.user.deleteMany({ where: { id: { in: userIds } } })
       }
 
+      await prisma.$disconnect()
+    }
+  },
+)
+
+test(
+  'Prisma-backed board sharing lifecycle transitions stay actor and state scoped',
+  { skip: !databaseUrl },
+  async () => {
+    if (!databaseUrl) {
+      return
+    }
+
+    const prisma = new PrismaClient({
+      datasources: { db: { url: databaseUrl } },
+    })
+    const userIds: string[] = []
+
+    try {
+      const suffix = randomUUID()
+      const users = await Promise.all(
+        ['owner', 'recipient', 'pending-recipient', 'other-owner', 'outsider'].map(
+          (label) =>
+            prisma.user.create({
+              data: {
+                email: `sharing-${label}-${suffix}@todo.dev`,
+                googleId: `sharing-${label}-${suffix}`,
+              },
+            }),
+        ),
+      )
+      const [owner, recipient, pendingRecipient, otherOwner, outsider] = users
+      userIds.push(...users.map((user) => user.id))
+      const accepted = await prisma.boardShare.create({
+        data: {
+          ownerId: owner.id,
+          recipientId: recipient.id,
+          status: 'ACCEPTED',
+          role: 'EDITOR',
+        },
+      })
+      const pending = await prisma.boardShare.create({
+        data: {
+          ownerId: owner.id,
+          recipientId: pendingRecipient.id,
+          status: 'PENDING',
+          role: 'VIEWER',
+        },
+      })
+      const otherAccepted = await prisma.boardShare.create({
+        data: {
+          ownerId: otherOwner.id,
+          recipientId: recipient.id,
+          status: 'ACCEPTED',
+          role: 'VIEWER',
+        },
+      })
+      const sharingRepository = createBoardSharingRepository(prisma)
+      const todoRepository = createTodoRepository(prisma)
+
+      await assert.rejects(
+        changeBoardShareRole(
+          sharingRepository,
+          outsider.id,
+          accepted.id,
+          'VIEWER',
+        ),
+        { message: 'Board share not found' },
+      )
+      await assert.rejects(
+        changeBoardShareRole(
+          sharingRepository,
+          owner.id,
+          pending.id,
+          'EDITOR',
+        ),
+        { message: 'Board share not found' },
+      )
+      await changeBoardShareRole(
+        sharingRepository,
+        owner.id,
+        accepted.id,
+        'VIEWER',
+      )
+      assert.equal(
+        (await prisma.boardShare.findUniqueOrThrow({ where: { id: accepted.id } }))
+          .role,
+        'VIEWER',
+      )
+      await assert.rejects(
+        createBoardTodo(
+          todoRepository,
+          recipient.id,
+          owner.id,
+          'Viewer should not create',
+        ),
+        { message: 'Board not found' },
+      )
+
+      await changeBoardShareRole(
+        sharingRepository,
+        owner.id,
+        accepted.id,
+        'EDITOR',
+      )
+      await assert.rejects(
+        cancelBoardInvitation(sharingRepository, outsider.id, pending.id),
+        { message: 'Invitation not found' },
+      )
+      await cancelBoardInvitation(sharingRepository, owner.id, pending.id)
+      assert.equal(
+        (await prisma.boardShare.findUniqueOrThrow({ where: { id: pending.id } }))
+          .status,
+        'REVOKED',
+      )
+
+      await assert.rejects(
+        leaveBoardShare(sharingRepository, outsider.id, otherAccepted.id),
+        { message: 'Board share not found' },
+      )
+      await leaveBoardShare(sharingRepository, recipient.id, otherAccepted.id)
+      assert.equal(
+        (
+          await prisma.boardShare.findUniqueOrThrow({
+            where: { id: otherAccepted.id },
+          })
+        ).status,
+        'REVOKED',
+      )
+      assert.equal(
+        await sharingRepository.canViewBoard(otherOwner.id, recipient.id),
+        false,
+      )
+
+      await assert.rejects(
+        revokeBoardShare(sharingRepository, outsider.id, accepted.id),
+        { message: 'Board share not found' },
+      )
+      await revokeBoardShare(sharingRepository, owner.id, accepted.id)
+      assert.equal(
+        (await prisma.boardShare.findUniqueOrThrow({ where: { id: accepted.id } }))
+          .status,
+        'REVOKED',
+      )
+      await assert.rejects(
+        createBoardTodo(
+          todoRepository,
+          recipient.id,
+          owner.id,
+          'Revoked recipient should not create',
+        ),
+        { message: 'Board not found' },
+      )
+    } finally {
+      if (userIds.length > 0) {
+        await prisma.user.deleteMany({ where: { id: { in: userIds } } })
+      }
       await prisma.$disconnect()
     }
   },

@@ -118,6 +118,8 @@ h1 { margin-bottom: 7px; font: 700 25px Inter, ui-sans-serif, sans-serif; letter
 .sharing-item { display: flex; min-height: 38px; align-items: center; gap: 10px; border-top: 1px solid #f1f0f5; color: #5e5d70; font-size: 10px; }
 .sharing-item > span:first-child { flex: 1; }
 .sharing-item-actions { display: flex; gap: 6px; }
+.share-role-select { max-width: 110px; padding: 5px; border: 1px solid #eeedf4; border-radius: 7px; color: #4a495d; background: #fff; font-size: 10px; }
+.welcome-actions { display: flex; align-items: center; gap: 8px; }
 .share-status { padding: 4px 7px; border-radius: 10px; color: #77768c; background: #f3f2f7; font-size: 9px; text-transform: capitalize; }
 .share-status.accepted { color: #318263; background: #e9f8f2; }
 .share-status.pending { color: #a36a24; background: #fff4e8; }

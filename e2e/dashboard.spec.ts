@@ -16,6 +16,15 @@ test.describe('authenticated dashboard', () => {
   let sharedOwnerId = ''
   let viewerOwnerId = ''
   let emptyOwnerId = ''
+  let managedRecipientId = ''
+  let managedRecipientEmail = ''
+  let pendingRecipientId = ''
+  let pendingRecipientEmail = ''
+  let incomingOwnerId = ''
+  let incomingOwnerEmail = ''
+  let managedAcceptedShareId = ''
+  let managedPendingShareId = ''
+  let incomingInvitationId = ''
   let sessionToken = ''
   let taskTitle = ''
   let sharedTaskTitle = ''
@@ -91,6 +100,57 @@ test.describe('authenticated dashboard', () => {
         role: 'VIEWER',
       },
     })
+    const managedRecipient = await prisma.user.create({
+      data: {
+        email: `playwright-managed-${randomUUID()}@todo.dev`,
+        googleId: `playwright-managed-${randomUUID()}`,
+      },
+    })
+    managedRecipientId = managedRecipient.id
+    managedRecipientEmail = managedRecipient.email
+    const managedAcceptedShare = await prisma.boardShare.create({
+      data: {
+        ownerId: userId,
+        recipientId: managedRecipientId,
+        status: 'ACCEPTED',
+        role: 'EDITOR',
+      },
+    })
+    managedAcceptedShareId = managedAcceptedShare.id
+    const pendingRecipient = await prisma.user.create({
+      data: {
+        email: `playwright-pending-${randomUUID()}@todo.dev`,
+        googleId: `playwright-pending-${randomUUID()}`,
+      },
+    })
+    pendingRecipientId = pendingRecipient.id
+    pendingRecipientEmail = pendingRecipient.email
+    const managedPendingShare = await prisma.boardShare.create({
+      data: {
+        ownerId: userId,
+        recipientId: pendingRecipientId,
+        status: 'PENDING',
+        role: 'VIEWER',
+      },
+    })
+    managedPendingShareId = managedPendingShare.id
+    const incomingOwner = await prisma.user.create({
+      data: {
+        email: `playwright-incoming-${randomUUID()}@todo.dev`,
+        googleId: `playwright-incoming-${randomUUID()}`,
+      },
+    })
+    incomingOwnerId = incomingOwner.id
+    incomingOwnerEmail = incomingOwner.email
+    const incomingInvitation = await prisma.boardShare.create({
+      data: {
+        ownerId: incomingOwnerId,
+        recipientId: userId,
+        status: 'PENDING',
+        role: 'EDITOR',
+      },
+    })
+    incomingInvitationId = incomingInvitation.id
     sessionToken = jwt.sign(
       { userId: user.id, email: user.email },
       jwtSecret,
@@ -115,6 +175,15 @@ test.describe('authenticated dashboard', () => {
       if (emptyOwnerId) {
         await prisma.todo.deleteMany({ where: { userId: emptyOwnerId } })
         await prisma.user.delete({ where: { id: emptyOwnerId } })
+      }
+      if (managedRecipientId) {
+        await prisma.user.delete({ where: { id: managedRecipientId } })
+      }
+      if (pendingRecipientId) {
+        await prisma.user.delete({ where: { id: pendingRecipientId } })
+      }
+      if (incomingOwnerId) {
+        await prisma.user.delete({ where: { id: incomingOwnerId } })
       }
       await prisma.$disconnect()
     }
@@ -221,6 +290,7 @@ test.describe('authenticated dashboard', () => {
     await expect(page).toHaveURL(new RegExp(`/\\?.*board=${sharedOwnerId}`))
     await expect(page.locator('.task-row')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Open task manager' })).toBeVisible()
+    await expect(page.getByText('You can edit tasks on this board.')).toBeVisible()
   })
 
   test('task filters and pagination remain URL-backed', async ({ page }) => {
@@ -460,5 +530,96 @@ test.describe('authenticated dashboard', () => {
     await expect(
       row.getByRole('checkbox', { name: `Select task: ${viewerTaskTitle}` }),
     ).toHaveCount(0)
+  })
+
+  test('owners and recipients can manage board-sharing lifecycle transitions', async ({
+    page,
+  }) => {
+    assert.ok(prisma)
+    const client = prisma
+    await page.goto('/')
+    await expect(page.getByLabel('Permission for invited user')).toHaveValue('VIEWER')
+
+    const acceptedRow = page
+      .locator('.sharing-item')
+      .filter({ hasText: managedRecipientEmail })
+    await acceptedRow
+      .getByLabel(`Permission for ${managedRecipientEmail}`)
+      .selectOption('VIEWER')
+    await expect
+      .poll(async () =>
+        (
+          await client.boardShare.findUniqueOrThrow({
+            where: { id: managedAcceptedShareId },
+          })
+        ).role,
+      )
+      .toBe('VIEWER')
+    await acceptedRow
+      .getByLabel(`Permission for ${managedRecipientEmail}`)
+      .selectOption('EDITOR')
+    await expect
+      .poll(async () =>
+        (
+          await client.boardShare.findUniqueOrThrow({
+            where: { id: managedAcceptedShareId },
+          })
+        ).role,
+      )
+      .toBe('EDITOR')
+    await acceptedRow.getByRole('button', { name: 'Remove access' }).click()
+    await expect
+      .poll(async () =>
+        (
+          await client.boardShare.findUniqueOrThrow({
+            where: { id: managedAcceptedShareId },
+          })
+        ).status,
+      )
+      .toBe('REVOKED')
+
+    const pendingRow = page
+      .locator('.sharing-item')
+      .filter({ hasText: pendingRecipientEmail })
+    await pendingRow.getByRole('button', { name: 'Cancel invitation' }).click()
+    await expect
+      .poll(async () =>
+        (
+          await client.boardShare.findUniqueOrThrow({
+            where: { id: managedPendingShareId },
+          })
+        ).status,
+      )
+      .toBe('REVOKED')
+
+    const invitationRow = page
+      .locator('.sharing-item')
+      .filter({ hasText: incomingOwnerEmail })
+    await invitationRow.getByRole('button', { name: 'Decline' }).click()
+    await expect
+      .poll(async () =>
+        (
+          await client.boardShare.findUniqueOrThrow({
+            where: { id: incomingInvitationId },
+          })
+        ).status,
+      )
+      .toBe('DECLINED')
+
+    await page.goto(`/tasks?board=${viewerOwnerId}`)
+    await page.getByRole('button', { name: 'Leave board' }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.get('board')).toBeNull()
+    await expect(page.getByRole('heading', { name: 'Your task manager' })).toBeVisible()
+    await expect
+      .poll(async () =>
+        client.boardShare.count({
+          where: {
+            ownerId: viewerOwnerId,
+            recipientId: userId,
+            status: 'ACCEPTED',
+          },
+        }),
+      )
+      .toBe(0)
   })
 })
