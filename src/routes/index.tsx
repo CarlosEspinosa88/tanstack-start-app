@@ -5,8 +5,8 @@ import {
   type CSSProperties,
   type FormEvent,
 } from 'react'
-import { TaskManager } from '../components/TaskManager'
 import { SidebarCalendar } from '../components/SidebarCalendar'
+import { useBoardPermission } from '../lib/use-board-permission'
 import {
   cancelBoardInvitationAction,
   changeBoardShareRoleAction,
@@ -41,7 +41,8 @@ function Home() {
     ? sharing.sharedBoards.find((share) => share.user.id === query.board)
     : undefined
   const selectedBoard = selectedBoardShare?.user
-  const canEditBoard = !isSharedBoard || selectedBoardShare?.role === 'EDITOR'
+  const permission = useBoardPermission(query.board, selectedBoardShare?.role)
+  const canEditBoard = !isSharedBoard || permission.role === 'EDITOR'
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<'VIEWER' | 'EDITOR'>('VIEWER')
   const [sharingError, setSharingError] = useState('')
@@ -167,6 +168,16 @@ function Home() {
     } finally {
       setSharingBusy(false)
     }
+  }
+
+  if (isSharedBoard && permission.role === 'missing') {
+    return (
+      <main className="route-state">
+        <h1>Board access removed</h1>
+        <p>You no longer have access to this board.</p>
+        <Link to="/" search={{ ...query, board: undefined, page: 1 }}>Go to your board</Link>
+      </main>
+    )
   }
 
   return (
@@ -296,6 +307,14 @@ function Home() {
                 </p>
               </div>
             </div>
+            {permission.role === 'unknown' && (
+              <p className="sharing-error" role="alert">
+                Could not verify board access. Editing is unavailable.
+                {' '}<button type="button" onClick={() => void permission.refresh()}>Retry</button>
+              </p>
+            )}
+            {sharingError && <p className="sharing-error" role="alert">{sharingError}</p>}
+            {sharingMessage && <p className="sharing-message" role="status">{sharingMessage}</p>}
             {!isSharedBoard && (
               <>
                 <form className="sharing-form" onSubmit={handleInvite}>
@@ -331,8 +350,6 @@ function Home() {
                     {sharingBusy ? 'Sending…' : 'Send invitation'}
                   </button>
                 </form>
-                {sharingError && <p className="sharing-error" role="alert">{sharingError}</p>}
-                {sharingMessage && <p className="sharing-message" role="status">{sharingMessage}</p>}
                 {sharing.sentInvitations.length > 0 && (
                   <div className="sharing-list">
                     <h3>People with access or invited</h3>
@@ -423,7 +440,11 @@ function Home() {
                   <div className="sharing-item" key={share.id}>
                     <span>{share.user.name ?? share.user.email}</span>
                     <span className="share-status">
-                      {share.role === 'EDITOR' ? 'can edit' : 'view only'}
+                      {share.user.id === query.board && permission.role === 'unknown'
+                        ? 'access unverified'
+                        : (share.user.id === query.board ? permission.role : share.role) === 'EDITOR'
+                          ? 'can edit'
+                          : 'view only'}
                     </span>
                     <button
                       disabled={!isHydrated || sharingBusy}

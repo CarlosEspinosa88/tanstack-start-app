@@ -40,7 +40,7 @@ npm run dev
 
 ## Demo data and database
 
-Users own todos, and accepted board shares grant either viewer or editor access according to the role selected by the owner. Todo reads and writes remain scoped to the board owner; editor mutations also require a current accepted editor share. The dashboard searches and filters on the server and displays 20 matching tasks per page. Search and reporting period are stored in the URL, and bulk actions are limited to selected tasks on the current page. The checked-in sample fixture powers the Prisma seed. To regenerate it with DuckDB:
+Users own todos, and accepted board shares grant either viewer or editor access according to the role selected by the owner. Todo reads and writes remain scoped to the board owner; editor mutations also require a current accepted editor share. Open shared boards refresh permissions when the page regains focus, every 15 seconds while visible, and after a task mutation fails. The server checks authorization on every mutation regardless of the displayed controls. The dashboard searches and filters on the server and displays 20 matching tasks per page. Search and reporting period are stored in the URL, and bulk actions are limited to selected tasks on the current page. The checked-in sample fixture powers the Prisma seed. To regenerate it with DuckDB:
 
 ```sh
 python3 -m venv .venv

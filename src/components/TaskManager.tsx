@@ -32,12 +32,14 @@ type TaskManagerProps = {
   }
   query: DashboardSearch
   canEditBoard: boolean
+  onMutationError: () => Promise<void>
 }
 
 export function TaskManager({
   dashboard,
   query,
   canEditBoard,
+  onMutationError,
 }: TaskManagerProps) {
   const router = useRouter()
   const navigate = useNavigate({ from: '/tasks' })
@@ -112,6 +114,7 @@ export function TaskManager({
       await router.invalidate()
     } catch {
       setMutationError('Could not save your task. Please try again.')
+      void onMutationError()
     } finally {
       setIsSaving(false)
     }
@@ -137,6 +140,7 @@ export function TaskManager({
       await router.invalidate()
     } catch {
       setMutationError('Could not update your task. Please try again.')
+      void onMutationError()
     } finally {
       setPendingTodoIds((current) => {
         const next = new Set(current)
@@ -170,6 +174,7 @@ export function TaskManager({
       await router.invalidate()
     } catch {
       setMutationError('Could not update your task. Please try again.')
+      void onMutationError()
     } finally {
       setPendingTodoIds((current) => {
         const next = new Set(current)
@@ -194,6 +199,7 @@ export function TaskManager({
       await router.invalidate()
     } catch {
       setMutationError('Could not delete your task. Please try again.')
+      void onMutationError()
     } finally {
       setPendingTodoIds((current) => {
         const next = new Set(current)
@@ -225,6 +231,7 @@ export function TaskManager({
       await router.invalidate()
     } catch {
       setMutationError('Could not complete the selected tasks. Please try again.')
+      void onMutationError()
     } finally {
       setIsBulkSaving(false)
     }
@@ -252,6 +259,7 @@ export function TaskManager({
       await router.invalidate()
     } catch {
       setMutationError('Could not delete the selected tasks. Please try again.')
+      void onMutationError()
     } finally {
       setIsBulkSaving(false)
     }

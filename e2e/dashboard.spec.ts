@@ -532,6 +532,97 @@ test.describe('authenticated dashboard', () => {
     ).toHaveCount(0)
   })
 
+  test('an open shared board refreshes recipient permissions after an owner downgrade', async ({
+    page, browser,
+  }) => {
+    assert.ok(prisma)
+    const recipientContext = await browser.newContext({ baseURL: 'http://127.0.0.1:4173' })
+    try {
+      const token = jwt.sign(
+        { userId: managedRecipientId, email: managedRecipientEmail },
+        jwtSecret,
+        { expiresIn: '30m' },
+      )
+      await recipientContext.addCookies([{
+        name: 'session', value: token, url: 'http://127.0.0.1:4173',
+        httpOnly: true, sameSite: 'Lax',
+      }])
+      const recipient = await recipientContext.newPage()
+      await recipient.clock.install()
+      await recipient.goto(`/tasks?board=${userId}`)
+      await expect(recipient.getByPlaceholder('Add a task')).toBeVisible()
+
+      await page.goto('/')
+      const role = page.getByLabel(`Permission for ${managedRecipientEmail}`)
+      await role.selectOption('VIEWER')
+      await expect(page.getByRole('status')).toHaveText('Permission updated.')
+      await recipient.bringToFront()
+      await recipient.clock.fastForward(15_000)
+      await expect(recipient.getByPlaceholder('Add a task')).toHaveCount(0)
+      await expect(recipient.getByText('These tasks are visible to you but cannot be changed.')).toBeVisible()
+      await recipient.clock.resume()
+
+      await role.selectOption('EDITOR')
+      await expect(role).toHaveValue('EDITOR')
+      await recipient.bringToFront()
+      await recipient.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(recipient.getByPlaceholder('Add a task')).toBeVisible()
+
+      await role.selectOption('VIEWER')
+      await expect(role).toHaveValue('VIEWER')
+      await recipient.getByPlaceholder('Add a task').fill('Rejected after downgrade')
+      await recipient.getByRole('button', { name: 'Add task' }).click()
+      await expect(recipient.getByRole('alert')).toHaveText('Could not save your task. Please try again.')
+      await expect(recipient.getByPlaceholder('Add a task')).toHaveCount(0)
+
+      await recipient.route('**/*', (route) =>
+        route.request().method() === 'GET' ? route.abort() : route.continue(),
+      )
+      await recipient.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(recipient.getByText('Could not verify board access. Editing is unavailable.')).toBeVisible()
+      await recipient.unroute('**/*')
+      await recipient.getByRole('button', { name: 'Retry' }).click()
+      await expect(recipient.getByText('Could not verify board access. Editing is unavailable.')).toHaveCount(0)
+
+      const shareRow = page.locator('.sharing-item').filter({ hasText: managedRecipientEmail })
+      await shareRow.getByRole('button', { name: 'Remove access' }).click()
+      await expect(page.getByRole('status')).toHaveText('Board access removed.')
+      await recipient.bringToFront()
+      await recipient.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(recipient.getByRole('heading', { name: 'Board access removed' })).toBeVisible()
+    } finally {
+      await recipientContext.close()
+      await prisma.boardShare.update({
+        where: { id: managedAcceptedShareId }, data: { role: 'EDITOR', status: 'ACCEPTED' },
+      })
+    }
+  })
+
+  test('shared-board leave failures and success are visible', async ({ page }) => {
+    assert.ok(prisma)
+    const otherOwner = await prisma.user.findUniqueOrThrow({ where: { id: emptyOwnerId } })
+    const otherShare = await prisma.boardShare.findUniqueOrThrow({
+      where: { ownerId_recipientId: { ownerId: emptyOwnerId, recipientId: userId } },
+    })
+    try {
+      await page.goto(`/?board=${viewerOwnerId}`)
+      const row = page.locator('.sharing-item').filter({ hasText: otherOwner.email })
+      await page.route('**/*', (route) =>
+        route.request().method() === 'POST' ? route.abort() : route.continue(),
+      )
+      await row.getByRole('button', { name: 'Leave board' }).click()
+      await expect(page.getByRole('alert')).toHaveText('Could not leave this board. Please try again.')
+      await page.unroute('**/*')
+      await row.getByRole('button', { name: 'Leave board' }).click()
+      await expect(page.getByRole('status')).toHaveText('You left the shared board.')
+      await expect.poll(() => new URL(page.url()).searchParams.get('board')).toBe(viewerOwnerId)
+    } finally {
+      await prisma.boardShare.update({
+        where: { id: otherShare.id }, data: { status: 'ACCEPTED' },
+      })
+    }
+  })
+
   test('owners and recipients can manage board-sharing lifecycle transitions', async ({
     page,
   }) => {

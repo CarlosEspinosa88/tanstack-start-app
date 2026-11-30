@@ -494,6 +494,28 @@ test(
       assert.equal(resentInvitation.status, 'PENDING')
       assert.equal(resentInvitation.role, 'EDITOR')
       await assert.rejects(
+        leaveBoardShare(sharingRepository, pendingRecipient.id, resentInvitation.id),
+        { message: 'Board share not found' },
+      )
+      assert.equal(
+        (await prisma.boardShare.findUniqueOrThrow({ where: { id: resentInvitation.id } })).status,
+        'PENDING',
+      )
+      await respondToBoardInvitation(
+        sharingRepository,
+        pendingRecipient.id,
+        resentInvitation.id,
+        'DECLINED',
+      )
+      await assert.rejects(
+        leaveBoardShare(sharingRepository, pendingRecipient.id, resentInvitation.id),
+        { message: 'Board share not found' },
+      )
+      assert.equal(
+        (await prisma.boardShare.findUniqueOrThrow({ where: { id: resentInvitation.id } })).status,
+        'DECLINED',
+      )
+      await assert.rejects(
         respondToBoardInvitation(
           sharingRepository,
           pendingRecipient.id,
@@ -519,6 +541,14 @@ test(
       assert.equal(
         await sharingRepository.canViewBoard(otherOwner.id, recipient.id),
         false,
+      )
+      await assert.rejects(
+        leaveBoardShare(sharingRepository, recipient.id, otherAccepted.id),
+        { message: 'Board share not found' },
+      )
+      assert.equal(
+        (await prisma.boardShare.findUniqueOrThrow({ where: { id: otherAccepted.id } })).status,
+        'REVOKED',
       )
 
       await assert.rejects(

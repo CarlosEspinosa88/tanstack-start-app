@@ -11,6 +11,7 @@ import {
   dashboardSearchSchema,
   loadDashboard,
 } from '../lib/dashboard-data'
+import { useBoardPermission } from '../lib/use-board-permission'
 import { leaveBoardShareAction } from '../server/todo.server'
 
 export const Route = createFileRoute('/tasks')({
@@ -30,7 +31,8 @@ function TasksRoute() {
   const selectedBoardShare = isSharedBoard
     ? sharing.sharedBoards.find((share) => share.user.id === query.board)
     : undefined
-  const canEditBoard = !isSharedBoard || selectedBoardShare?.role === 'EDITOR'
+  const permission = useBoardPermission(query.board, selectedBoardShare?.role)
+  const canEditBoard = !isSharedBoard || permission.role === 'EDITOR'
   const [leavingBoard, setLeavingBoard] = useState(false)
   const [leaveError, setLeaveError] = useState('')
   const [isHydrated, setIsHydrated] = useState(false)
@@ -58,6 +60,16 @@ function TasksRoute() {
     } finally {
       setLeavingBoard(false)
     }
+  }
+
+  if (isSharedBoard && permission.role === 'missing') {
+    return (
+      <main className="route-state">
+        <h1>Board access removed</h1>
+        <p>You no longer have access to this board.</p>
+        <Link to="/tasks" search={{ ...query, board: undefined, page: 1 }}>Go to your tasks</Link>
+      </main>
+    )
   }
 
   return (
@@ -167,11 +179,18 @@ function TasksRoute() {
               )}
             </div>
           </section>
+          {permission.role === 'unknown' && (
+            <p className="sharing-error" role="alert">
+              Could not verify board access. Editing is unavailable.
+              {' '}<button type="button" onClick={() => void permission.refresh()}>Retry</button>
+            </p>
+          )}
           {leaveError && <p className="sharing-error" role="alert">{leaveError}</p>}
           <TaskManager
             canEditBoard={canEditBoard}
             dashboard={dashboard}
             query={query}
+            onMutationError={permission.refresh}
           />
           <footer className="dashboard-footer">
             {isSharedBoard
