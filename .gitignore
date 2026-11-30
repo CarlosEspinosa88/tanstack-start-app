@@ -57,3 +57,6 @@ next-env.d.ts
 !.idea/codeStyles/
 
 .vscode/
+
+.github/skills/tech-emergentes-flow-mapper
+docs/flows/tanstack-start-app/architecture-dashboard/
