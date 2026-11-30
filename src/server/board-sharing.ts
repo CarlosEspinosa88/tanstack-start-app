@@ -20,7 +20,12 @@ export type BoardSharingRepository = {
     recipientId: string,
     role: BoardShareRole,
   ): Promise<void>
-  resetShareToPending(id: string, role: BoardShareRole): Promise<boolean>
+  resetShareToPending(
+    id: string,
+    ownerId: string,
+    recipientId: string,
+    role: BoardShareRole,
+  ): Promise<boolean>
   listOwnerShares(ownerId: string): Promise<BoardShareSummary[]>
   listPendingInvitations(recipientId: string): Promise<BoardShareSummary[]>
   listAcceptedBoards(recipientId: string): Promise<BoardShareSummary[]>
@@ -29,7 +34,14 @@ export type BoardSharingRepository = {
     recipientId: string,
     status: 'ACCEPTED' | 'DECLINED',
   ): Promise<boolean>
+  changeShareRole(
+    id: string,
+    ownerId: string,
+    role: BoardShareRole,
+  ): Promise<boolean>
+  cancelInvitation(id: string, ownerId: string): Promise<boolean>
   revokeShare(id: string, ownerId: string): Promise<boolean>
+  leaveShare(id: string, recipientId: string): Promise<boolean>
   canViewBoard(ownerId: string, recipientId: string): Promise<boolean>
 }
 
@@ -60,7 +72,12 @@ export async function inviteToBoard(
   }
 
   if (existingShare) {
-    const reset = await repository.resetShareToPending(existingShare.id, role)
+    const reset = await repository.resetShareToPending(
+      existingShare.id,
+      ownerId,
+      recipient.id,
+      role,
+    )
 
     if (!reset) {
       throw new Error('Could not send the invitation. Please try again')
@@ -118,6 +135,43 @@ export async function revokeBoardShare(
   const revoked = await repository.revokeShare(id, ownerId)
 
   if (!revoked) {
+    throw new Error('Board share not found')
+  }
+}
+
+export async function changeBoardShareRole(
+  repository: BoardSharingRepository,
+  ownerId: string,
+  id: string,
+  role: BoardShareRole,
+) {
+  const updated = await repository.changeShareRole(id, ownerId, role)
+
+  if (!updated) {
+    throw new Error('Board share not found')
+  }
+}
+
+export async function cancelBoardInvitation(
+  repository: BoardSharingRepository,
+  ownerId: string,
+  id: string,
+) {
+  const cancelled = await repository.cancelInvitation(id, ownerId)
+
+  if (!cancelled) {
+    throw new Error('Invitation not found')
+  }
+}
+
+export async function leaveBoardShare(
+  repository: BoardSharingRepository,
+  recipientId: string,
+  id: string,
+) {
+  const left = await repository.leaveShare(id, recipientId)
+
+  if (!left) {
     throw new Error('Board share not found')
   }
 }

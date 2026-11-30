@@ -5,10 +5,13 @@ import {
   type CSSProperties,
   type FormEvent,
 } from 'react'
-import { TaskManager } from '../components/TaskManager'
 import { SidebarCalendar } from '../components/SidebarCalendar'
+import { useBoardPermission } from '../lib/use-board-permission'
 import {
+  cancelBoardInvitationAction,
+  changeBoardShareRoleAction,
   inviteToBoardAction,
+  leaveBoardShareAction,
   respondToBoardInvitationAction,
   revokeBoardShareAction,
 } from '../server/todo.server'
@@ -38,9 +41,10 @@ function Home() {
     ? sharing.sharedBoards.find((share) => share.user.id === query.board)
     : undefined
   const selectedBoard = selectedBoardShare?.user
-  const canEditBoard = !isSharedBoard || selectedBoardShare?.role === 'EDITOR'
+  const permission = useBoardPermission(query.board, selectedBoardShare?.role)
+  const canEditBoard = !isSharedBoard || permission.role === 'EDITOR'
   const [inviteEmail, setInviteEmail] = useState('')
-  const [inviteRole, setInviteRole] = useState<'VIEWER' | 'EDITOR'>('EDITOR')
+  const [inviteRole, setInviteRole] = useState<'VIEWER' | 'EDITOR'>('VIEWER')
   const [sharingError, setSharingError] = useState('')
   const [sharingMessage, setSharingMessage] = useState('')
   const [sharingBusy, setSharingBusy] = useState(false)
@@ -110,6 +114,70 @@ function Home() {
     } finally {
       setSharingBusy(false)
     }
+  }
+
+  async function handleRoleChange(id: string, role: 'VIEWER' | 'EDITOR') {
+    setSharingBusy(true)
+    setSharingError('')
+    setSharingMessage('')
+
+    try {
+      await changeBoardShareRoleAction({ data: { id, role } })
+      setSharingMessage('Permission updated.')
+      await router.invalidate()
+    } catch {
+      setSharingError('Could not update board access. Please try again.')
+    } finally {
+      setSharingBusy(false)
+    }
+  }
+
+  async function handleCancelInvitation(id: string) {
+    setSharingBusy(true)
+    setSharingError('')
+    setSharingMessage('')
+
+    try {
+      await cancelBoardInvitationAction({ data: { id } })
+      setSharingMessage('Invitation cancelled.')
+      await router.invalidate()
+    } catch {
+      setSharingError('Could not cancel the invitation. Please try again.')
+    } finally {
+      setSharingBusy(false)
+    }
+  }
+
+  async function handleLeaveBoard(id: string, ownerId: string) {
+    setSharingBusy(true)
+    setSharingError('')
+    setSharingMessage('')
+
+    try {
+      await leaveBoardShareAction({ data: { id } })
+      setSharingMessage('You left the shared board.')
+      if (query.board === ownerId) {
+        await navigate({
+          search: (previous) => ({ ...previous, board: undefined, page: 1 }),
+        })
+      } else {
+        await router.invalidate()
+      }
+    } catch {
+      setSharingError('Could not leave this board. Please try again.')
+    } finally {
+      setSharingBusy(false)
+    }
+  }
+
+  if (isSharedBoard && permission.role === 'missing') {
+    return (
+      <main className="route-state">
+        <h1>Board access removed</h1>
+        <p>You no longer have access to this board.</p>
+        <Link to="/" search={{ ...query, board: undefined, page: 1 }}>Go to your board</Link>
+      </main>
+    )
   }
 
   return (
@@ -198,7 +266,9 @@ function Home() {
               <h1>{isSharedBoard ? `${selectedBoard?.name ?? selectedBoard?.email ?? 'Shared'}'s board` : 'Good work starts here.'}</h1>
               <p className="welcome-copy">
                 {isSharedBoard
-                  ? 'You have read-only access to this board.'
+                  ? canEditBoard
+                    ? 'You can edit tasks on this board.'
+                    : 'You have read-only access to this board.'
                   : 'A clear view of your tasks and the progress you have made.'}
               </p>
             </div>
@@ -237,6 +307,14 @@ function Home() {
                 </p>
               </div>
             </div>
+            {permission.role === 'unknown' && (
+              <p className="sharing-error" role="alert">
+                Could not verify board access. Editing is unavailable.
+                {' '}<button type="button" onClick={() => void permission.refresh()}>Retry</button>
+              </p>
+            )}
+            {sharingError && <p className="sharing-error" role="alert">{sharingError}</p>}
+            {sharingMessage && <p className="sharing-message" role="status">{sharingMessage}</p>}
             {!isSharedBoard && (
               <>
                 <form className="sharing-form" onSubmit={handleInvite}>
@@ -265,12 +343,13 @@ function Home() {
                     <option value="EDITOR">Can edit tasks</option>
                     <option value="VIEWER">View only</option>
                   </select>
-                  <button disabled={!inviteEmail.trim() || sharingBusy} type="submit">
+                  <button
+                    disabled={!isHydrated || !inviteEmail.trim() || sharingBusy}
+                    type="submit"
+                  >
                     {sharingBusy ? 'Sending…' : 'Send invitation'}
                   </button>
                 </form>
-                {sharingError && <p className="sharing-error" role="alert">{sharingError}</p>}
-                {sharingMessage && <p className="sharing-message" role="status">{sharingMessage}</p>}
                 {sharing.sentInvitations.length > 0 && (
                   <div className="sharing-list">
                     <h3>People with access or invited</h3>
@@ -280,16 +359,43 @@ function Home() {
                         <span className={`share-status ${share.status.toLowerCase()}`}>
                           {share.status.toLowerCase()}
                         </span>
-                        <span className="share-status">
-                          {share.role === 'EDITOR' ? 'can edit' : 'view only'}
-                        </span>
+                        {share.status === 'ACCEPTED' ? (
+                          <select
+                            aria-label={`Permission for ${share.user.name ?? share.user.email}`}
+                            className="share-role-select"
+                            disabled={!isHydrated || sharingBusy}
+                            onChange={(event) =>
+                              void handleRoleChange(
+                                share.id,
+                                event.currentTarget.value as 'VIEWER' | 'EDITOR',
+                              )
+                            }
+                            value={share.role}
+                          >
+                            <option value="VIEWER">View only</option>
+                            <option value="EDITOR">Can edit</option>
+                          </select>
+                        ) : (
+                          <span className="share-status">
+                            {share.role === 'EDITOR' ? 'can edit' : 'view only'}
+                          </span>
+                        )}
                         {share.status === 'ACCEPTED' && (
                           <button
-                            disabled={sharingBusy}
+                            disabled={!isHydrated || sharingBusy}
                             onClick={() => void handleRevokeShare(share.id)}
                             type="button"
                           >
                             Remove access
+                          </button>
+                        )}
+                        {share.status === 'PENDING' && (
+                          <button
+                            disabled={!isHydrated || sharingBusy}
+                            onClick={() => void handleCancelInvitation(share.id)}
+                            type="button"
+                          >
+                            Cancel invitation
                           </button>
                         )}
                       </div>
@@ -309,20 +415,44 @@ function Home() {
                     </span>
                     <span className="sharing-item-actions">
                       <button
-                        disabled={sharingBusy}
+                        disabled={!isHydrated || sharingBusy}
                         onClick={() => void handleInvitationResponse(share.id, 'ACCEPTED')}
                         type="button"
                       >
                         Accept
                       </button>
                       <button
-                        disabled={sharingBusy}
+                        disabled={!isHydrated || sharingBusy}
                         onClick={() => void handleInvitationResponse(share.id, 'DECLINED')}
                         type="button"
                       >
                         Decline
                       </button>
                     </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {sharing.sharedBoards.length > 0 && (
+              <div className="sharing-list">
+                <h3>Boards shared with you</h3>
+                {sharing.sharedBoards.map((share) => (
+                  <div className="sharing-item" key={share.id}>
+                    <span>{share.user.name ?? share.user.email}</span>
+                    <span className="share-status">
+                      {share.user.id === query.board && permission.role === 'unknown'
+                        ? 'access unverified'
+                        : (share.user.id === query.board ? permission.role : share.role) === 'EDITOR'
+                          ? 'can edit'
+                          : 'view only'}
+                    </span>
+                    <button
+                      disabled={!isHydrated || sharingBusy}
+                      onClick={() => void handleLeaveBoard(share.id, share.user.id)}
+                      type="button"
+                    >
+                      Leave board
+                    </button>
                   </div>
                 ))}
               </div>

@@ -13,3 +13,12 @@ export const RespondToBoardInvitationInput = z.object({
 export const RevokeBoardShareInput = z.object({
   id: z.string().min(1),
 })
+
+export const ChangeBoardShareRoleInput = z.object({
+  id: z.string().min(1),
+  role: z.enum(['VIEWER', 'EDITOR']),
+})
+
+export const BoardShareLifecycleInput = z.object({
+  id: z.string().min(1),
+})

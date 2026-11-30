@@ -4,12 +4,15 @@ import {
   useNavigate,
   useRouter,
 } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import { TaskManager } from '../components/TaskManager'
 import { SidebarCalendar } from '../components/SidebarCalendar'
 import {
   dashboardSearchSchema,
   loadDashboard,
 } from '../lib/dashboard-data'
+import { useBoardPermission } from '../lib/use-board-permission'
+import { leaveBoardShareAction } from '../server/todo.server'
 
 export const Route = createFileRoute('/tasks')({
   validateSearch: dashboardSearchSchema,
@@ -28,7 +31,46 @@ function TasksRoute() {
   const selectedBoardShare = isSharedBoard
     ? sharing.sharedBoards.find((share) => share.user.id === query.board)
     : undefined
-  const canEditBoard = !isSharedBoard || selectedBoardShare?.role === 'EDITOR'
+  const permission = useBoardPermission(query.board, selectedBoardShare?.role)
+  const canEditBoard = !isSharedBoard || permission.role === 'EDITOR'
+  const [leavingBoard, setLeavingBoard] = useState(false)
+  const [leaveError, setLeaveError] = useState('')
+  const [isHydrated, setIsHydrated] = useState(false)
+  const router = useRouter()
+  useEffect(() => {
+    setIsHydrated(true)
+  }, [])
+
+  async function handleLeaveBoard() {
+    if (!selectedBoardShare || leavingBoard) {
+      return
+    }
+
+    setLeavingBoard(true)
+    setLeaveError('')
+
+    try {
+      await leaveBoardShareAction({ data: { id: selectedBoardShare.id } })
+      await navigate({
+        search: (previous) => ({ ...previous, board: undefined, page: 1 }),
+      })
+      await router.invalidate()
+    } catch {
+      setLeaveError('Could not leave this board. Please try again.')
+    } finally {
+      setLeavingBoard(false)
+    }
+  }
+
+  if (isSharedBoard && permission.role === 'missing') {
+    return (
+      <main className="route-state">
+        <h1>Board access removed</h1>
+        <p>You no longer have access to this board.</p>
+        <Link to="/tasks" search={{ ...query, board: undefined, page: 1 }}>Go to your tasks</Link>
+      </main>
+    )
+  }
 
   return (
     <div className="app-shell">
@@ -121,14 +163,34 @@ function TasksRoute() {
                   : 'Keep every task organized in one focused view.'}
               </p>
             </div>
-            <Link className="secondary-link" to="/" search={query}>
-              View overview
-            </Link>
+            <div className="welcome-actions">
+              <Link className="secondary-link" to="/" search={query}>
+                View overview
+              </Link>
+              {isSharedBoard && selectedBoardShare && (
+                <button
+                  className="secondary-link"
+                  disabled={!isHydrated || leavingBoard}
+                  onClick={() => void handleLeaveBoard()}
+                  type="button"
+                >
+                  {leavingBoard ? 'Leaving…' : 'Leave board'}
+                </button>
+              )}
+            </div>
           </section>
+          {permission.role === 'unknown' && (
+            <p className="sharing-error" role="alert">
+              Could not verify board access. Editing is unavailable.
+              {' '}<button type="button" onClick={() => void permission.refresh()}>Retry</button>
+            </p>
+          )}
+          {leaveError && <p className="sharing-error" role="alert">{leaveError}</p>}
           <TaskManager
             canEditBoard={canEditBoard}
             dashboard={dashboard}
             query={query}
+            onMutationError={permission.refresh}
           />
           <footer className="dashboard-footer">
             {isSharedBoard
