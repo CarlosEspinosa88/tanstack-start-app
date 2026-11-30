@@ -29,7 +29,14 @@ export type BoardSharingRepository = {
     recipientId: string,
     status: 'ACCEPTED' | 'DECLINED',
   ): Promise<boolean>
+  changeShareRole(
+    id: string,
+    ownerId: string,
+    role: BoardShareRole,
+  ): Promise<boolean>
+  cancelInvitation(id: string, ownerId: string): Promise<boolean>
   revokeShare(id: string, ownerId: string): Promise<boolean>
+  leaveShare(id: string, recipientId: string): Promise<boolean>
   canViewBoard(ownerId: string, recipientId: string): Promise<boolean>
 }
 
@@ -118,6 +125,43 @@ export async function revokeBoardShare(
   const revoked = await repository.revokeShare(id, ownerId)
 
   if (!revoked) {
+    throw new Error('Board share not found')
+  }
+}
+
+export async function changeBoardShareRole(
+  repository: BoardSharingRepository,
+  ownerId: string,
+  id: string,
+  role: BoardShareRole,
+) {
+  const updated = await repository.changeShareRole(id, ownerId, role)
+
+  if (!updated) {
+    throw new Error('Board share not found')
+  }
+}
+
+export async function cancelBoardInvitation(
+  repository: BoardSharingRepository,
+  ownerId: string,
+  id: string,
+) {
+  const cancelled = await repository.cancelInvitation(id, ownerId)
+
+  if (!cancelled) {
+    throw new Error('Invitation not found')
+  }
+}
+
+export async function leaveBoardShare(
+  repository: BoardSharingRepository,
+  recipientId: string,
+  id: string,
+) {
+  const left = await repository.leaveShare(id, recipientId)
+
+  if (!left) {
     throw new Error('Board share not found')
   }
 }

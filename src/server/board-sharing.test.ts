@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  cancelBoardInvitation,
+  changeBoardShareRole,
   ensureBoardViewAccess,
   inviteToBoard,
+  leaveBoardShare,
   respondToBoardInvitation,
   revokeBoardShare,
   type BoardShareRole,
@@ -13,6 +16,8 @@ import {
   InviteToBoardInput,
   RespondToBoardInvitationInput,
   RevokeBoardShareInput,
+  ChangeBoardShareRoleInput,
+  BoardShareLifecycleInput,
 } from './board-sharing.validation'
 
 function createRepository(
@@ -23,7 +28,10 @@ function createRepository(
     created?: [string, string, BoardShareRole]
     reset?: [string, BoardShareRole]
     response?: [string, string, 'ACCEPTED' | 'DECLINED']
+    role?: [string, string, BoardShareRole]
+    cancel?: [string, string]
     revoke?: [string, string]
+    leave?: [string, string]
   } = {}
   let existingShare: { id: string; status: BoardShareStatus } | null = null
   const repository: BoardSharingRepository = {
@@ -46,8 +54,20 @@ function createRepository(
       calls.response = [id, recipientId, status]
       return true
     },
+    changeShareRole: async (id, ownerId, role) => {
+      calls.role = [id, ownerId, role]
+      return true
+    },
+    cancelInvitation: async (id, ownerId) => {
+      calls.cancel = [id, ownerId]
+      return true
+    },
     revokeShare: async (id, ownerId) => {
       calls.revoke = [id, ownerId]
+      return true
+    },
+    leaveShare: async (id, recipientId) => {
+      calls.leave = [id, recipientId]
       return true
     },
     canViewBoard: async () => false,
@@ -132,6 +152,39 @@ test('invitation responses and revocation include the authenticated user id', as
   assert.deepEqual(calls.revoke, ['share-1', 'user-a'])
 })
 
+test('lifecycle operations include the authenticated owner or recipient id', async () => {
+  const { repository, calls } = createRepository()
+
+  await changeBoardShareRole(repository, 'user-a', 'share-1', 'VIEWER')
+  await cancelBoardInvitation(repository, 'user-a', 'share-2')
+  await leaveBoardShare(repository, 'user-b', 'share-3')
+
+  assert.deepEqual(calls.role, ['share-1', 'user-a', 'VIEWER'])
+  assert.deepEqual(calls.cancel, ['share-2', 'user-a'])
+  assert.deepEqual(calls.leave, ['share-3', 'user-b'])
+})
+
+test('lifecycle operations reject stale or unauthorized transitions', async () => {
+  const repository = createRepository({
+    changeShareRole: async () => false,
+    cancelInvitation: async () => false,
+    leaveShare: async () => false,
+  }).repository
+
+  await assert.rejects(
+    changeBoardShareRole(repository, 'wrong-owner', 'share-1', 'EDITOR'),
+    { message: 'Board share not found' },
+  )
+  await assert.rejects(
+    cancelBoardInvitation(repository, 'wrong-owner', 'share-1'),
+    { message: 'Invitation not found' },
+  )
+  await assert.rejects(
+    leaveBoardShare(repository, 'wrong-recipient', 'share-1'),
+    { message: 'Board share not found' },
+  )
+})
+
 test('board sharing inputs validate email and invitation state changes', () => {
   assert.deepEqual(
     InviteToBoardInput.parse({ email: ' person@example.com ' }),
@@ -161,4 +214,14 @@ test('board sharing inputs validate email and invitation state changes', () => {
   )
   assert.equal(RevokeBoardShareInput.safeParse({ id: 'share-1' }).success, true)
   assert.equal(RevokeBoardShareInput.safeParse({ id: '' }).success, false)
+  assert.deepEqual(
+    ChangeBoardShareRoleInput.parse({ id: 'share-1', role: 'VIEWER' }),
+    { id: 'share-1', role: 'VIEWER' },
+  )
+  assert.equal(
+    ChangeBoardShareRoleInput.safeParse({ id: 'share-1', role: 'OWNER' }).success,
+    false,
+  )
+  assert.equal(BoardShareLifecycleInput.safeParse({ id: 'share-1' }).success, true)
+  assert.equal(BoardShareLifecycleInput.safeParse({ id: '' }).success, false)
 })

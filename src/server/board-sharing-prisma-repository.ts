@@ -86,9 +86,30 @@ export function createBoardSharingRepository(
       })
       return result.count > 0
     },
+    changeShareRole: async (id, ownerId, role) => {
+      const result = await prisma.boardShare.updateMany({
+        where: { id, ownerId, status: 'ACCEPTED' },
+        data: { role },
+      })
+      return result.count > 0
+    },
+    cancelInvitation: async (id, ownerId) => {
+      const result = await prisma.boardShare.updateMany({
+        where: { id, ownerId, status: 'PENDING' },
+        data: { status: 'REVOKED' },
+      })
+      return result.count > 0
+    },
     revokeShare: async (id, ownerId) => {
       const result = await prisma.boardShare.updateMany({
         where: { id, ownerId, status: 'ACCEPTED' },
+        data: { status: 'REVOKED' },
+      })
+      return result.count > 0
+    },
+    leaveShare: async (id, recipientId) => {
+      const result = await prisma.boardShare.updateMany({
+        where: { id, recipientId, status: 'ACCEPTED' },
         data: { status: 'REVOKED' },
       })
       return result.count > 0

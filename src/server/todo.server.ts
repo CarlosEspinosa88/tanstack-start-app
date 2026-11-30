@@ -20,11 +20,16 @@ import {
   InviteToBoardInput,
   RespondToBoardInvitationInput,
   RevokeBoardShareInput,
+  ChangeBoardShareRoleInput,
+  BoardShareLifecycleInput,
 } from './board-sharing.validation'
 import {
+  cancelBoardInvitation,
+  changeBoardShareRole,
   getBoardSharingData,
   ensureBoardViewAccess,
   inviteToBoard,
+  leaveBoardShare,
   respondToBoardInvitation,
   revokeBoardShare,
 } from './board-sharing'
@@ -116,6 +121,43 @@ export const revokeBoardShareAction = createServerFn({ method: 'POST' })
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
     return revokeBoardShare(
+      createBoardSharingRepository(prisma),
+      user.id,
+      data.id,
+    )
+  })
+
+export const changeBoardShareRoleAction = createServerFn({ method: 'POST' })
+  .inputValidator(ChangeBoardShareRoleInput)
+  .handler(async ({ data }) => {
+    const user = await requireRequestUser()
+    const { prisma } = await import('./db')
+    return changeBoardShareRole(
+      createBoardSharingRepository(prisma),
+      user.id,
+      data.id,
+      data.role,
+    )
+  })
+
+export const cancelBoardInvitationAction = createServerFn({ method: 'POST' })
+  .inputValidator(BoardShareLifecycleInput)
+  .handler(async ({ data }) => {
+    const user = await requireRequestUser()
+    const { prisma } = await import('./db')
+    return cancelBoardInvitation(
+      createBoardSharingRepository(prisma),
+      user.id,
+      data.id,
+    )
+  })
+
+export const leaveBoardShareAction = createServerFn({ method: 'POST' })
+  .inputValidator(BoardShareLifecycleInput)
+  .handler(async ({ data }) => {
+    const user = await requireRequestUser()
+    const { prisma } = await import('./db')
+    return leaveBoardShare(
       createBoardSharingRepository(prisma),
       user.id,
       data.id,
