@@ -14,7 +14,9 @@ import { createTodoRepository } from './todo-prisma-repository'
 import {
   cancelBoardInvitation,
   changeBoardShareRole,
+  inviteToBoard,
   leaveBoardShare,
+  respondToBoardInvitation,
   revokeBoardShare,
 } from './board-sharing'
 import { createBoardSharingRepository } from './board-sharing-prisma-repository'
@@ -473,6 +475,32 @@ test(
         (await prisma.boardShare.findUniqueOrThrow({ where: { id: pending.id } }))
           .status,
         'REVOKED',
+      )
+      await inviteToBoard(
+        sharingRepository,
+        owner.id,
+        pendingRecipient.email,
+        'EDITOR',
+      )
+      const resentInvitation = await prisma.boardShare.findUniqueOrThrow({
+        where: {
+          ownerId_recipientId: {
+            ownerId: owner.id,
+            recipientId: pendingRecipient.id,
+          },
+        },
+      })
+      assert.notEqual(resentInvitation.id, pending.id)
+      assert.equal(resentInvitation.status, 'PENDING')
+      assert.equal(resentInvitation.role, 'EDITOR')
+      await assert.rejects(
+        respondToBoardInvitation(
+          sharingRepository,
+          pendingRecipient.id,
+          pending.id,
+          'ACCEPTED',
+        ),
+        { message: 'Invitation not found' },
       )
 
       await assert.rejects(

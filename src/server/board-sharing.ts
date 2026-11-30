@@ -20,7 +20,12 @@ export type BoardSharingRepository = {
     recipientId: string,
     role: BoardShareRole,
   ): Promise<void>
-  resetShareToPending(id: string, role: BoardShareRole): Promise<boolean>
+  resetShareToPending(
+    id: string,
+    ownerId: string,
+    recipientId: string,
+    role: BoardShareRole,
+  ): Promise<boolean>
   listOwnerShares(ownerId: string): Promise<BoardShareSummary[]>
   listPendingInvitations(recipientId: string): Promise<BoardShareSummary[]>
   listAcceptedBoards(recipientId: string): Promise<BoardShareSummary[]>
@@ -67,7 +72,12 @@ export async function inviteToBoard(
   }
 
   if (existingShare) {
-    const reset = await repository.resetShareToPending(existingShare.id, role)
+    const reset = await repository.resetShareToPending(
+      existingShare.id,
+      ownerId,
+      recipient.id,
+      role,
+    )
 
     if (!reset) {
       throw new Error('Could not send the invitation. Please try again')

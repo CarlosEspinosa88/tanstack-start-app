@@ -26,7 +26,7 @@ function createRepository(
   const calls: {
     email?: string
     created?: [string, string, BoardShareRole]
-    reset?: [string, BoardShareRole]
+    reset?: [string, string, string, BoardShareRole]
     response?: [string, string, 'ACCEPTED' | 'DECLINED']
     role?: [string, string, BoardShareRole]
     cancel?: [string, string]
@@ -43,8 +43,8 @@ function createRepository(
     createShare: async (ownerId, recipientId, role) => {
       calls.created = [ownerId, recipientId, role]
     },
-    resetShareToPending: async (id, role) => {
-      calls.reset = [id, role]
+    resetShareToPending: async (id, ownerId, recipientId, role) => {
+      calls.reset = [id, ownerId, recipientId, role]
       return true
     },
     listOwnerShares: async () => [],
@@ -125,7 +125,7 @@ test('declined or revoked invitations can be sent again', async () => {
 
   await inviteToBoard(repository, 'user-a', 'invitee@example.com', 'EDITOR')
 
-  assert.deepEqual(calls.reset, ['share-1', 'EDITOR'])
+  assert.deepEqual(calls.reset, ['share-1', 'user-a', 'user-b', 'EDITOR'])
 })
 
 test('board access requires an accepted share and always allows its owner', async () => {
