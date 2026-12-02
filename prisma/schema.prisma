@@ -55,6 +55,8 @@ model Todo {
   userId String
 
   @@index([userId, createdAt, id])
+  @@index([userId, done, createdAt, id])
+  @@index([userId, dueDate])
 }
 
 model BoardShare {
