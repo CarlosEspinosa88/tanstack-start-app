@@ -161,9 +161,10 @@ h1 { margin-bottom: 7px; font: 700 25px Inter, ui-sans-serif, sans-serif; letter
 .search-box input::placeholder { color: #aaa9b8; }
 .search-submit { padding: 4px 6px; border: 0; border-radius: 5px; color: #6e52d5; background: #f3f0ff; cursor: pointer; font-size: 9px; }
 .search-clear { padding: 4px 3px; border: 0; color: #77768c; background: transparent; cursor: pointer; font-size: 9px; }
-.todo-form { display: flex; gap: 8px; margin-top: 17px; }
-.todo-form input { min-width: 0; flex: 1; padding: 9px 11px; border: 1px solid #eeedf4; border-radius: 7px; color: #4a495d; font-size: 11px; }
-.todo-form input:focus { border-color: #9c88ec; outline: 2px solid #e6e0ff; }
+.todo-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 17px; }
+.todo-form input, .todo-form textarea { min-width: 0; flex: 1; padding: 9px 11px; border: 1px solid #eeedf4; border-radius: 7px; color: #4a495d; font-size: 11px; }
+.todo-form input:focus, .todo-form textarea:focus { border-color: #9c88ec; outline: 2px solid #e6e0ff; }
+.todo-form textarea { min-height: 54px; flex-basis: 100%; resize: vertical; font: inherit; }
 .todo-form .todo-due-date-input { flex: 0 0 132px; }
 .todo-form button { padding: 0 13px; border: 0; border-radius: 7px; color: #fff; background: #7658e8; cursor: pointer; font-size: 10px; font-weight: 600; }
 .todo-form button:disabled { cursor: not-allowed; opacity: .55; }
@@ -181,14 +182,16 @@ h1 { margin-bottom: 7px; font: 700 25px Inter, ui-sans-serif, sans-serif; letter
 .bulk-buttons { display: flex; align-items: center; gap: 7px; }
 .bulk-buttons button { padding: 5px 7px; border: 0; border-radius: 5px; color: #6e52d5; background: #f3f0ff; cursor: pointer; font-size: 9px; }
 .bulk-buttons button:disabled { cursor: not-allowed; opacity: .55; }
-.task-row { display: flex; min-height: 47px; align-items: center; gap: 11px; border-bottom: 1px solid #f2f1f6; }
+.task-item { border-bottom: 1px solid #f2f1f6; }
+.task-row { display: flex; min-height: 47px; align-items: center; gap: 11px; }
 .task-select { flex: 0 0 auto; margin: 0; }
 .task-select:disabled, .bulk-actions input:disabled { cursor: not-allowed; }
-.task-row[aria-busy='true'] { opacity: .65; }
+.task-item[aria-busy='true'] { opacity: .65; }
 .task-check { display: grid; width: 15px; height: 15px; flex: 0 0 auto; place-items: center; padding: 0; border: 1px solid #d6d4e0; border-radius: 5px; color: #fff; background: #fff; cursor: pointer; font-size: 9px; }
 .task-check.checked { border-color: #8064e6; background: #8064e6; }
 .task-check:disabled { cursor: wait; }
 .task-title { overflow: hidden; color: #4e4d60; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.task-description { flex: 1 1 100%; margin-left: 26px; color: #858496; font-size: 10px; line-height: 1.5; white-space: pre-wrap; }
 .completed-title { color: #a09fad; text-decoration: line-through; }
 .status-pill { display: flex; align-items: center; gap: 5px; margin-left: auto; white-space: nowrap; font-size: 9px; }
 .status-pill i { width: 6px; height: 6px; border-radius: 50%; }
@@ -198,6 +201,7 @@ h1 { margin-bottom: 7px; font: 700 25px Inter, ui-sans-serif, sans-serif; letter
 .completed-status i { background: #54bf94; }
 .task-date { width: 51px; color: #a09fad; font-size: 9px; text-align: right; }
 .task-edit-input { min-width: 80px; flex: 1; padding: 5px 7px; border: 1px solid #dcd5fa; border-radius: 5px; font-size: 10px; }
+.task-description-edit { min-height: 48px; flex: 1 1 calc(100% - 30px); padding: 6px 7px; border: 1px solid #dcd5fa; border-radius: 5px; font: inherit; font-size: 10px; resize: vertical; }
 .task-due-date-input { min-width: 120px; padding: 4px; border: 1px solid #dcd5fa; border-radius: 5px; font-size: 9px; }
 .due-date-progress { display: flex; width: 95px; flex: 0 0 auto; flex-direction: column; gap: 4px; color: #858496; font-size: 8px; }
 .due-date-progress.overdue { color: #b94a48; }
@@ -208,6 +212,17 @@ h1 { margin-bottom: 7px; font: 700 25px Inter, ui-sans-serif, sans-serif; letter
 .task-actions button, .pagination-controls button { padding: 4px 6px; border: 0; border-radius: 5px; color: #77768c; background: #f7f6fa; cursor: pointer; font-size: 9px; }
 .task-actions button:hover, .pagination-controls button:not(:disabled):hover { color: #694bd6; background: #f0edff; }
 .task-actions button:disabled, .pagination-controls button:disabled { cursor: not-allowed; opacity: .5; }
+.task-details { padding: 0 0 11px 26px; }
+.task-subtask-progress { margin: 0 0 5px; color: #858496; font-size: 9px; }
+.task-subtask-list { padding: 0; margin: 0; list-style: none; }
+.task-subtask-row { display: flex; min-height: 30px; align-items: center; gap: 8px; color: #68677b; font-size: 10px; }
+.task-subtask-row > input[type='checkbox'] { width: 13px; height: 13px; flex: 0 0 auto; accent-color: #7658e8; }
+.task-subtask-title { flex: 1; }
+.task-subtask-row > input:not([type='checkbox']) { min-width: 80px; flex: 1; padding: 4px 6px; border: 1px solid #dcd5fa; border-radius: 5px; font-size: 10px; }
+.task-subtask-form { display: flex; max-width: 420px; gap: 6px; margin-top: 5px; }
+.task-subtask-form input { min-width: 0; flex: 1; padding: 5px 7px; border: 1px solid #eeedf4; border-radius: 5px; font-size: 10px; }
+.task-subtask-form button { padding: 4px 7px; border: 0; border-radius: 5px; color: #6e52d5; background: #f3f0ff; cursor: pointer; font-size: 9px; }
+.task-subtask-form button:disabled { cursor: not-allowed; opacity: .5; }
 .empty-state { padding: 28px 0; color: #9695a5; font-size: 11px; text-align: center; }
 .tasks-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; color: #a1a0ae; font-size: 9px; }
 .pagination-controls { display: flex; align-items: center; gap: 8px; }
@@ -322,6 +337,7 @@ h1 { margin-bottom: 7px; font: 700 25px Inter, ui-sans-serif, sans-serif; letter
   .task-actions { gap: 2px; }
   .task-actions button { padding: 4px 3px; font-size: 8px; }
   .task-row { min-height: 58px; flex-wrap: wrap; padding: 7px 0; }
+  .task-details { padding-left: 22px; }
   .task-title { max-width: calc(100% - 90px); }
   .task-edit-input { flex-basis: calc(100% - 30px); }
   .status-pill { margin-left: 25px; }

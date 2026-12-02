@@ -7,9 +7,12 @@ import {
 import { TaskRow } from './TaskRow'
 import {
   createTodo,
+  createSubtask,
   deleteTodo,
+  deleteSubtask,
   deleteTodos,
   updateTodos,
+  updateSubtask,
   updateTodo,
 } from '../server/todo.server'
 import type { TodoRecord } from '../server/todo-operations'
@@ -46,6 +49,7 @@ export function TaskManager({
   const { todos, summary, pagination } = dashboard
   const [search, setSearch] = useState(query.search)
   const [newTitle, setNewTitle] = useState('')
+  const [newDescription, setNewDescription] = useState('')
   const [newDueDate, setNewDueDate] = useState('')
   const [mutationError, setMutationError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -55,7 +59,12 @@ export function TaskManager({
   const [isHydrated, setIsHydrated] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
+  const [editingDescription, setEditingDescription] = useState('')
   const [editingDueDate, setEditingDueDate] = useState('')
+  const [newSubtaskTitles, setNewSubtaskTitles] = useState<Record<string, string>>({})
+  const [pendingSubtaskIds, setPendingSubtaskIds] = useState<Set<string>>(new Set())
+  const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null)
+  const [editingSubtaskTitle, setEditingSubtaskTitle] = useState('')
 
   useEffect(() => {
     setSearch(query.search)
@@ -105,11 +114,13 @@ export function TaskManager({
       await createTodo({
         data: {
           title,
+          description: newDescription.trim() || undefined,
           dueDate: newDueDate || undefined,
           ...(query.board ? { boardOwnerId: query.board } : {}),
         },
       })
       setNewTitle('')
+      setNewDescription('')
       setNewDueDate('')
       await router.invalidate()
     } catch {
@@ -165,6 +176,7 @@ export function TaskManager({
         data: {
           id,
           title,
+          description: editingDescription.trim() || null,
           dueDate: editingDueDate || null,
           ...(query.board ? { boardOwnerId: query.board } : {}),
         },
@@ -184,17 +196,23 @@ export function TaskManager({
     }
   }
 
-  async function handleDeleteTodo(id: string, title: string) {
-    if (pendingTodoIds.has(id) || !window.confirm(`Delete "${title}"? This cannot be undone.`)) {
+  async function handleDeleteTodo(todo: TodoRecord) {
+    const confirmation =
+      `Delete "${todo.title}"? This will also delete any subtasks. This cannot be undone.`
+
+    if (pendingTodoIds.has(todo.id) || !window.confirm(confirmation)) {
       return
     }
 
-    setPendingTodoIds((current) => new Set(current).add(id))
+    setPendingTodoIds((current) => new Set(current).add(todo.id))
     setMutationError('')
 
     try {
       await deleteTodo({
-        data: { id, ...(query.board ? { boardOwnerId: query.board } : {}) },
+        data: {
+          id: todo.id,
+          ...(query.board ? { boardOwnerId: query.board } : {}),
+        },
       })
       await router.invalidate()
     } catch {
@@ -203,7 +221,135 @@ export function TaskManager({
     } finally {
       setPendingTodoIds((current) => {
         const next = new Set(current)
-        next.delete(id)
+        next.delete(todo.id)
+        return next
+      })
+    }
+  }
+
+  async function handleCreateSubtask(todoId: string) {
+    const title = newSubtaskTitles[todoId]?.trim() ?? ''
+
+    if (!title || pendingTodoIds.has(todoId)) {
+      return
+    }
+
+    setPendingTodoIds((current) => new Set(current).add(todoId))
+    setMutationError('')
+
+    try {
+      await createSubtask({
+        data: {
+          todoId,
+          title,
+          ...(query.board ? { boardOwnerId: query.board } : {}),
+        },
+      })
+      setNewSubtaskTitles((current) => ({ ...current, [todoId]: '' }))
+      await router.invalidate()
+    } catch {
+      setMutationError('Could not save the subtask. Please try again.')
+      void onMutationError()
+    } finally {
+      setPendingTodoIds((current) => {
+        const next = new Set(current)
+        next.delete(todoId)
+        return next
+      })
+    }
+  }
+
+  async function handleSaveSubtask(todoId: string, subtaskId: string) {
+    const title = editingSubtaskTitle.trim()
+
+    if (!title || pendingSubtaskIds.has(subtaskId)) {
+      return
+    }
+
+    setPendingSubtaskIds((current) => new Set(current).add(subtaskId))
+    setMutationError('')
+
+    try {
+      await updateSubtask({
+        data: {
+          id: subtaskId,
+          todoId,
+          title,
+          ...(query.board ? { boardOwnerId: query.board } : {}),
+        },
+      })
+      setEditingSubtaskId(null)
+      await router.invalidate()
+    } catch {
+      setMutationError('Could not update the subtask. Please try again.')
+      void onMutationError()
+    } finally {
+      setPendingSubtaskIds((current) => {
+        const next = new Set(current)
+        next.delete(subtaskId)
+        return next
+      })
+    }
+  }
+
+  async function handleToggleSubtask(
+    todoId: string,
+    subtaskId: string,
+    done: boolean,
+  ) {
+    if (pendingSubtaskIds.has(subtaskId)) {
+      return
+    }
+
+    setPendingSubtaskIds((current) => new Set(current).add(subtaskId))
+    setMutationError('')
+
+    try {
+      await updateSubtask({
+        data: {
+          id: subtaskId,
+          todoId,
+          done: !done,
+          ...(query.board ? { boardOwnerId: query.board } : {}),
+        },
+      })
+      await router.invalidate()
+    } catch {
+      setMutationError('Could not update the subtask. Please try again.')
+      void onMutationError()
+    } finally {
+      setPendingSubtaskIds((current) => {
+        const next = new Set(current)
+        next.delete(subtaskId)
+        return next
+      })
+    }
+  }
+
+  async function handleDeleteSubtask(todoId: string, subtaskId: string) {
+    if (pendingSubtaskIds.has(subtaskId)) {
+      return
+    }
+
+    setPendingSubtaskIds((current) => new Set(current).add(subtaskId))
+    setMutationError('')
+
+    try {
+      await deleteSubtask({
+        data: {
+          id: subtaskId,
+          todoId,
+          ...(query.board ? { boardOwnerId: query.board } : {}),
+        },
+      })
+      await router.invalidate()
+    } catch {
+      setMutationError('Could not delete the subtask. Please try again.')
+      void onMutationError()
+    } finally {
+      setPendingSubtaskIds((current) => {
+        const next = new Set(current)
+        next.delete(subtaskId)
         return next
       })
     }
@@ -243,7 +389,9 @@ export function TaskManager({
     if (
       !ids.length ||
       isBulkSaving ||
-      !window.confirm(`Delete ${ids.length} selected task${ids.length === 1 ? '' : 's'}? This cannot be undone.`)
+      !window.confirm(
+        `Delete ${ids.length} selected task${ids.length === 1 ? '' : 's'} and any subtasks? This cannot be undone.`,
+      )
     ) {
       return
     }
@@ -323,6 +471,16 @@ export function TaskManager({
             onChange={(event) => setNewTitle(event.currentTarget.value)}
             placeholder="Add a task"
             value={newTitle}
+          />
+          <label className="visually-hidden" htmlFor="new-todo-description">
+            Description
+          </label>
+          <textarea
+            id="new-todo-description"
+            maxLength={2000}
+            onChange={(event) => setNewDescription(event.currentTarget.value)}
+            placeholder="Description (optional)"
+            value={newDescription}
           />
           <label className="visually-hidden" htmlFor="new-todo-due-date">
             Due date
@@ -415,16 +573,37 @@ export function TaskManager({
             isEditing={editingId === todo.id}
             isPending={pendingTodoIds.has(todo.id) || isBulkSaving}
             editTitle={editingTitle}
+            editDescription={editingDescription}
             editDueDate={editingDueDate}
+            newSubtaskTitle={newSubtaskTitles[todo.id] ?? ''}
+            editingSubtaskId={editingSubtaskId}
+            editingSubtaskTitle={editingSubtaskTitle}
+            pendingSubtaskIds={pendingSubtaskIds}
             onEditTitleChange={setEditingTitle}
+            onEditDescriptionChange={setEditingDescription}
             onEditDueDateChange={setEditingDueDate}
+            onNewSubtaskTitleChange={(title) => setNewSubtaskTitles((current) => ({
+              ...current,
+              [todo.id]: title,
+            }))}
             onStartEdit={() => {
               setEditingId(todo.id)
               setEditingTitle(todo.title)
+              setEditingDescription(todo.description ?? '')
               setEditingDueDate(todo.dueDate?.toISOString().slice(0, 10) ?? '')
             }}
             onCancelEdit={() => setEditingId(null)}
             onSaveEdit={() => void handleSaveEdit(todo.id)}
+            onCreateSubtask={() => void handleCreateSubtask(todo.id)}
+            onStartEditSubtask={(id, title) => {
+              setEditingSubtaskId(id)
+              setEditingSubtaskTitle(title)
+            }}
+            onEditSubtaskTitleChange={setEditingSubtaskTitle}
+            onSaveEditSubtask={(id) => void handleSaveSubtask(todo.id, id)}
+            onCancelEditSubtask={() => setEditingSubtaskId(null)}
+            onToggleSubtask={(id, done) => void handleToggleSubtask(todo.id, id, done)}
+            onDeleteSubtask={(id) => void handleDeleteSubtask(todo.id, id)}
             onToggle={() => void handleToggleTodo(todo.id, todo.done)}
             onSelect={() => setSelectedTodoIds((current) => {
               const next = new Set(current)
@@ -435,7 +614,7 @@ export function TaskManager({
               }
               return next
             })}
-            onDelete={() => void handleDeleteTodo(todo.id, todo.title)}
+            onDelete={() => void handleDeleteTodo(todo)}
           />
         ))}
         {todos.length === 0 && (

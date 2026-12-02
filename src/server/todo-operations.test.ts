@@ -5,20 +5,33 @@ import {
   deleteBoardTodo,
   getTodoDashboardData,
   deleteBoardTodos,
+  createBoardSubtask,
+  deleteBoardSubtask,
   type TodoRecord,
   type TodoRepository,
   type TodoWhere,
   updateBoardTodo,
   updateBoardTodos,
+  updateBoardSubtask,
+  type SubtaskRecord,
 } from './todo-operations'
 
 const sampleTodo: TodoRecord = {
   id: 'todo-1',
   title: 'Plan week',
+  description: null,
   done: false,
   createdAt: new Date('2026-11-19T12:00:00.000Z'),
   dueDate: null,
   userId: 'user-a',
+  subtasks: [],
+}
+const sampleSubtask: SubtaskRecord = {
+  id: 'subtask-1',
+  todoId: 'todo-1',
+  title: 'Draft agenda',
+  done: false,
+  createdAt: new Date('2026-11-20T12:00:00.000Z'),
 }
 
 function createRepository(overrides: Partial<TodoRepository> = {}) {
@@ -30,6 +43,7 @@ function createRepository(overrides: Partial<TodoRepository> = {}) {
     dueDates?: { userId: string; start: Date; end: Date }
     created?: {
       title: string
+      description?: string
       dueDate?: Date
       actorId: string
       boardOwnerId: string
@@ -39,6 +53,7 @@ function createRepository(overrides: Partial<TodoRepository> = {}) {
       actorId: string
       boardOwnerId: string
       title?: string
+      description?: string | null
       done?: boolean
       dueDate?: Date | null
     }
@@ -50,6 +65,26 @@ function createRepository(overrides: Partial<TodoRepository> = {}) {
       done: boolean
     }
     deletedMany?: { ids: string[]; actorId: string; boardOwnerId: string }
+    createdSubtask?: {
+      todoId: string
+      title: string
+      actorId: string
+      boardOwnerId: string
+    }
+    updatedSubtask?: {
+      id: string
+      todoId: string
+      actorId: string
+      boardOwnerId: string
+      title?: string
+      done?: boolean
+    }
+    deletedSubtask?: {
+      id: string
+      todoId: string
+      actorId: string
+      boardOwnerId: string
+    }
   } = { counts: [] }
 
   const repository: TodoRepository = {
@@ -79,7 +114,7 @@ function createRepository(overrides: Partial<TodoRepository> = {}) {
     },
     create: async (args) => {
       calls.created = args
-      return { ...sampleTodo, ...args }
+      return { ...sampleTodo, ...args, description: args.description ?? null }
     },
     updateOnBoard: async (args) => {
       calls.updated = args
@@ -96,6 +131,18 @@ function createRepository(overrides: Partial<TodoRepository> = {}) {
     deleteManyFromBoard: async (args) => {
       calls.deletedMany = args
       return args.ids.length
+    },
+    createSubtask: async (args) => {
+      calls.createdSubtask = args
+      return { ...sampleSubtask, ...args }
+    },
+    updateSubtask: async (args) => {
+      calls.updatedSubtask = args
+      return { ...sampleSubtask, ...args }
+    },
+    deleteSubtask: async (args) => {
+      calls.deletedSubtask = args
+      return true
     },
     ...overrides,
   }
@@ -187,6 +234,7 @@ test('create, update, and delete carry the actor and board owner separately', as
 
   assert.deepEqual(calls.created, {
     title: 'Plan week',
+    description: undefined,
     dueDate,
     actorId: 'user-a',
     boardOwnerId: 'user-a',
@@ -203,6 +251,63 @@ test('create, update, and delete carry the actor and board owner separately', as
     actorId: 'user-a',
     boardOwnerId: 'user-a',
   })
+})
+
+test('subtask operations keep parent-board identity and do not complete the parent', async () => {
+  const { repository, calls } = createRepository()
+
+  await createBoardSubtask(repository, 'editor', 'owner', 'todo-1', 'Draft agenda')
+  await updateBoardSubtask(repository, 'editor', 'owner', {
+    id: 'subtask-1',
+    todoId: 'todo-1',
+    done: true,
+  })
+  await deleteBoardSubtask(repository, 'editor', 'owner', 'todo-1', 'subtask-1')
+
+  assert.deepEqual(calls.createdSubtask, {
+    todoId: 'todo-1',
+    title: 'Draft agenda',
+    actorId: 'editor',
+    boardOwnerId: 'owner',
+  })
+  assert.deepEqual(calls.updatedSubtask, {
+    id: 'subtask-1',
+    todoId: 'todo-1',
+    done: true,
+    actorId: 'editor',
+    boardOwnerId: 'owner',
+  })
+  assert.deepEqual(calls.deletedSubtask, {
+    id: 'subtask-1',
+    todoId: 'todo-1',
+    actorId: 'editor',
+    boardOwnerId: 'owner',
+  })
+})
+
+test('subtask operations reject missing or inaccessible records', async () => {
+  const { repository } = createRepository({
+    createSubtask: async () => null,
+    updateSubtask: async () => null,
+    deleteSubtask: async () => false,
+  })
+
+  await assert.rejects(
+    createBoardSubtask(repository, 'viewer', 'owner', 'todo-1', 'Not allowed'),
+    { message: 'Todo not found' },
+  )
+  await assert.rejects(
+    updateBoardSubtask(repository, 'viewer', 'owner', {
+      id: 'subtask-1',
+      todoId: 'todo-1',
+      done: true,
+    }),
+    { message: 'Subtask not found' },
+  )
+  await assert.rejects(
+    deleteBoardSubtask(repository, 'viewer', 'owner', 'todo-1', 'subtask-1'),
+    { message: 'Subtask not found' },
+  )
 })
 
 test('update and delete report missing or non-owned todos', async () => {

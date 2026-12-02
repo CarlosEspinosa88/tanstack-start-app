@@ -27,6 +27,7 @@ export type AggregateTodo = {
 export type TodoMinAggregateOutputType = {
   id: string | null
   title: string | null
+  description: string | null
   done: boolean | null
   createdAt: Date | null
   dueDate: Date | null
@@ -36,6 +37,7 @@ export type TodoMinAggregateOutputType = {
 export type TodoMaxAggregateOutputType = {
   id: string | null
   title: string | null
+  description: string | null
   done: boolean | null
   createdAt: Date | null
   dueDate: Date | null
@@ -45,6 +47,7 @@ export type TodoMaxAggregateOutputType = {
 export type TodoCountAggregateOutputType = {
   id: number
   title: number
+  description: number
   done: number
   createdAt: number
   dueDate: number
@@ -56,6 +59,7 @@ export type TodoCountAggregateOutputType = {
 export type TodoMinAggregateInputType = {
   id?: true
   title?: true
+  description?: true
   done?: true
   createdAt?: true
   dueDate?: true
@@ -65,6 +69,7 @@ export type TodoMinAggregateInputType = {
 export type TodoMaxAggregateInputType = {
   id?: true
   title?: true
+  description?: true
   done?: true
   createdAt?: true
   dueDate?: true
@@ -74,6 +79,7 @@ export type TodoMaxAggregateInputType = {
 export type TodoCountAggregateInputType = {
   id?: true
   title?: true
+  description?: true
   done?: true
   createdAt?: true
   dueDate?: true
@@ -156,6 +162,7 @@ export type TodoGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
 export type TodoGroupByOutputType = {
   id: string
   title: string
+  description: string | null
   done: boolean
   createdAt: Date
   dueDate: Date | null
@@ -186,21 +193,25 @@ export type TodoWhereInput = {
   NOT?: Prisma.TodoWhereInput | Prisma.TodoWhereInput[]
   id?: Prisma.StringFilter<"Todo"> | string
   title?: Prisma.StringFilter<"Todo"> | string
+  description?: Prisma.StringNullableFilter<"Todo"> | string | null
   done?: Prisma.BoolFilter<"Todo"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Todo"> | Date | string
   dueDate?: Prisma.DateTimeNullableFilter<"Todo"> | Date | string | null
   userId?: Prisma.StringFilter<"Todo"> | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
+  subtasks?: Prisma.SubtaskListRelationFilter
 }
 
 export type TodoOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   title?: Prisma.SortOrder
+  description?: Prisma.SortOrderInput | Prisma.SortOrder
   done?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   dueDate?: Prisma.SortOrderInput | Prisma.SortOrder
   userId?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
+  subtasks?: Prisma.SubtaskOrderByRelationAggregateInput
 }
 
 export type TodoWhereUniqueInput = Prisma.AtLeast<{
@@ -209,16 +220,19 @@ export type TodoWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.TodoWhereInput[]
   NOT?: Prisma.TodoWhereInput | Prisma.TodoWhereInput[]
   title?: Prisma.StringFilter<"Todo"> | string
+  description?: Prisma.StringNullableFilter<"Todo"> | string | null
   done?: Prisma.BoolFilter<"Todo"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Todo"> | Date | string
   dueDate?: Prisma.DateTimeNullableFilter<"Todo"> | Date | string | null
   userId?: Prisma.StringFilter<"Todo"> | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
+  subtasks?: Prisma.SubtaskListRelationFilter
 }, "id">
 
 export type TodoOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   title?: Prisma.SortOrder
+  description?: Prisma.SortOrderInput | Prisma.SortOrder
   done?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   dueDate?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -234,6 +248,7 @@ export type TodoScalarWhereWithAggregatesInput = {
   NOT?: Prisma.TodoScalarWhereWithAggregatesInput | Prisma.TodoScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"Todo"> | string
   title?: Prisma.StringWithAggregatesFilter<"Todo"> | string
+  description?: Prisma.StringNullableWithAggregatesFilter<"Todo"> | string | null
   done?: Prisma.BoolWithAggregatesFilter<"Todo"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Todo"> | Date | string
   dueDate?: Prisma.DateTimeNullableWithAggregatesFilter<"Todo"> | Date | string | null
@@ -243,42 +258,51 @@ export type TodoScalarWhereWithAggregatesInput = {
 export type TodoCreateInput = {
   id?: string
   title: string
+  description?: string | null
   done?: boolean
   createdAt?: Date | string
   dueDate?: Date | string | null
   user: Prisma.UserCreateNestedOneWithoutTodosInput
+  subtasks?: Prisma.SubtaskCreateNestedManyWithoutTodoInput
 }
 
 export type TodoUncheckedCreateInput = {
   id?: string
   title: string
+  description?: string | null
   done?: boolean
   createdAt?: Date | string
   dueDate?: Date | string | null
   userId: string
+  subtasks?: Prisma.SubtaskUncheckedCreateNestedManyWithoutTodoInput
 }
 
 export type TodoUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   done?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   dueDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   user?: Prisma.UserUpdateOneRequiredWithoutTodosNestedInput
+  subtasks?: Prisma.SubtaskUpdateManyWithoutTodoNestedInput
 }
 
 export type TodoUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   done?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   dueDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   userId?: Prisma.StringFieldUpdateOperationsInput | string
+  subtasks?: Prisma.SubtaskUncheckedUpdateManyWithoutTodoNestedInput
 }
 
 export type TodoCreateManyInput = {
   id?: string
   title: string
+  description?: string | null
   done?: boolean
   createdAt?: Date | string
   dueDate?: Date | string | null
@@ -288,6 +312,7 @@ export type TodoCreateManyInput = {
 export type TodoUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   done?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   dueDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -296,6 +321,7 @@ export type TodoUpdateManyMutationInput = {
 export type TodoUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   done?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   dueDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -315,6 +341,7 @@ export type TodoOrderByRelationAggregateInput = {
 export type TodoCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   title?: Prisma.SortOrder
+  description?: Prisma.SortOrder
   done?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   dueDate?: Prisma.SortOrder
@@ -324,6 +351,7 @@ export type TodoCountOrderByAggregateInput = {
 export type TodoMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   title?: Prisma.SortOrder
+  description?: Prisma.SortOrder
   done?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   dueDate?: Prisma.SortOrder
@@ -333,10 +361,16 @@ export type TodoMaxOrderByAggregateInput = {
 export type TodoMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   title?: Prisma.SortOrder
+  description?: Prisma.SortOrder
   done?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   dueDate?: Prisma.SortOrder
   userId?: Prisma.SortOrder
+}
+
+export type TodoScalarRelationFilter = {
+  is?: Prisma.TodoWhereInput
+  isNot?: Prisma.TodoWhereInput
 }
 
 export type TodoCreateNestedManyWithoutUserInput = {
@@ -389,20 +423,38 @@ export type NullableDateTimeFieldUpdateOperationsInput = {
   set?: Date | string | null
 }
 
+export type TodoCreateNestedOneWithoutSubtasksInput = {
+  create?: Prisma.XOR<Prisma.TodoCreateWithoutSubtasksInput, Prisma.TodoUncheckedCreateWithoutSubtasksInput>
+  connectOrCreate?: Prisma.TodoCreateOrConnectWithoutSubtasksInput
+  connect?: Prisma.TodoWhereUniqueInput
+}
+
+export type TodoUpdateOneRequiredWithoutSubtasksNestedInput = {
+  create?: Prisma.XOR<Prisma.TodoCreateWithoutSubtasksInput, Prisma.TodoUncheckedCreateWithoutSubtasksInput>
+  connectOrCreate?: Prisma.TodoCreateOrConnectWithoutSubtasksInput
+  upsert?: Prisma.TodoUpsertWithoutSubtasksInput
+  connect?: Prisma.TodoWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.TodoUpdateToOneWithWhereWithoutSubtasksInput, Prisma.TodoUpdateWithoutSubtasksInput>, Prisma.TodoUncheckedUpdateWithoutSubtasksInput>
+}
+
 export type TodoCreateWithoutUserInput = {
   id?: string
   title: string
+  description?: string | null
   done?: boolean
   createdAt?: Date | string
   dueDate?: Date | string | null
+  subtasks?: Prisma.SubtaskCreateNestedManyWithoutTodoInput
 }
 
 export type TodoUncheckedCreateWithoutUserInput = {
   id?: string
   title: string
+  description?: string | null
   done?: boolean
   createdAt?: Date | string
   dueDate?: Date | string | null
+  subtasks?: Prisma.SubtaskUncheckedCreateNestedManyWithoutTodoInput
 }
 
 export type TodoCreateOrConnectWithoutUserInput = {
@@ -437,15 +489,73 @@ export type TodoScalarWhereInput = {
   NOT?: Prisma.TodoScalarWhereInput | Prisma.TodoScalarWhereInput[]
   id?: Prisma.StringFilter<"Todo"> | string
   title?: Prisma.StringFilter<"Todo"> | string
+  description?: Prisma.StringNullableFilter<"Todo"> | string | null
   done?: Prisma.BoolFilter<"Todo"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Todo"> | Date | string
   dueDate?: Prisma.DateTimeNullableFilter<"Todo"> | Date | string | null
   userId?: Prisma.StringFilter<"Todo"> | string
 }
 
+export type TodoCreateWithoutSubtasksInput = {
+  id?: string
+  title: string
+  description?: string | null
+  done?: boolean
+  createdAt?: Date | string
+  dueDate?: Date | string | null
+  user: Prisma.UserCreateNestedOneWithoutTodosInput
+}
+
+export type TodoUncheckedCreateWithoutSubtasksInput = {
+  id?: string
+  title: string
+  description?: string | null
+  done?: boolean
+  createdAt?: Date | string
+  dueDate?: Date | string | null
+  userId: string
+}
+
+export type TodoCreateOrConnectWithoutSubtasksInput = {
+  where: Prisma.TodoWhereUniqueInput
+  create: Prisma.XOR<Prisma.TodoCreateWithoutSubtasksInput, Prisma.TodoUncheckedCreateWithoutSubtasksInput>
+}
+
+export type TodoUpsertWithoutSubtasksInput = {
+  update: Prisma.XOR<Prisma.TodoUpdateWithoutSubtasksInput, Prisma.TodoUncheckedUpdateWithoutSubtasksInput>
+  create: Prisma.XOR<Prisma.TodoCreateWithoutSubtasksInput, Prisma.TodoUncheckedCreateWithoutSubtasksInput>
+  where?: Prisma.TodoWhereInput
+}
+
+export type TodoUpdateToOneWithWhereWithoutSubtasksInput = {
+  where?: Prisma.TodoWhereInput
+  data: Prisma.XOR<Prisma.TodoUpdateWithoutSubtasksInput, Prisma.TodoUncheckedUpdateWithoutSubtasksInput>
+}
+
+export type TodoUpdateWithoutSubtasksInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  done?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  dueDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  user?: Prisma.UserUpdateOneRequiredWithoutTodosNestedInput
+}
+
+export type TodoUncheckedUpdateWithoutSubtasksInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  done?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  dueDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+}
+
 export type TodoCreateManyUserInput = {
   id?: string
   title: string
+  description?: string | null
   done?: boolean
   createdAt?: Date | string
   dueDate?: Date | string | null
@@ -454,42 +564,80 @@ export type TodoCreateManyUserInput = {
 export type TodoUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   done?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   dueDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  subtasks?: Prisma.SubtaskUpdateManyWithoutTodoNestedInput
 }
 
 export type TodoUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   done?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   dueDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  subtasks?: Prisma.SubtaskUncheckedUpdateManyWithoutTodoNestedInput
 }
 
 export type TodoUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   done?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   dueDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 
+/**
+ * Count Type TodoCountOutputType
+ */
+
+export type TodoCountOutputType = {
+  subtasks: number
+}
+
+export type TodoCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  subtasks?: boolean | TodoCountOutputTypeCountSubtasksArgs
+}
+
+/**
+ * TodoCountOutputType without action
+ */
+export type TodoCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the TodoCountOutputType
+   */
+  select?: Prisma.TodoCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * TodoCountOutputType without action
+ */
+export type TodoCountOutputTypeCountSubtasksArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.SubtaskWhereInput
+}
+
 
 export type TodoSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   title?: boolean
+  description?: boolean
   done?: boolean
   createdAt?: boolean
   dueDate?: boolean
   userId?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  subtasks?: boolean | Prisma.Todo$subtasksArgs<ExtArgs>
+  _count?: boolean | Prisma.TodoCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["todo"]>
 
 export type TodoSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   title?: boolean
+  description?: boolean
   done?: boolean
   createdAt?: boolean
   dueDate?: boolean
@@ -500,6 +648,7 @@ export type TodoSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 export type TodoSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   title?: boolean
+  description?: boolean
   done?: boolean
   createdAt?: boolean
   dueDate?: boolean
@@ -510,15 +659,18 @@ export type TodoSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 export type TodoSelectScalar = {
   id?: boolean
   title?: boolean
+  description?: boolean
   done?: boolean
   createdAt?: boolean
   dueDate?: boolean
   userId?: boolean
 }
 
-export type TodoOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "done" | "createdAt" | "dueDate" | "userId", ExtArgs["result"]["todo"]>
+export type TodoOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "description" | "done" | "createdAt" | "dueDate" | "userId", ExtArgs["result"]["todo"]>
 export type TodoInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  subtasks?: boolean | Prisma.Todo$subtasksArgs<ExtArgs>
+  _count?: boolean | Prisma.TodoCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type TodoIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -531,10 +683,12 @@ export type $TodoPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   name: "Todo"
   objects: {
     user: Prisma.$UserPayload<ExtArgs>
+    subtasks: Prisma.$SubtaskPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     title: string
+    description: string | null
     done: boolean
     createdAt: Date
     dueDate: Date | null
@@ -934,6 +1088,7 @@ readonly fields: TodoFieldRefs;
 export interface Prisma__TodoClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   user<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  subtasks<T extends Prisma.Todo$subtasksArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Todo$subtasksArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SubtaskPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -965,6 +1120,7 @@ export interface Prisma__TodoClient<T, Null = never, ExtArgs extends runtime.Typ
 export interface TodoFieldRefs {
   readonly id: Prisma.FieldRef<"Todo", 'String'>
   readonly title: Prisma.FieldRef<"Todo", 'String'>
+  readonly description: Prisma.FieldRef<"Todo", 'String'>
   readonly done: Prisma.FieldRef<"Todo", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"Todo", 'DateTime'>
   readonly dueDate: Prisma.FieldRef<"Todo", 'DateTime'>
@@ -1362,6 +1518,30 @@ export type TodoDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
    * Limit how many Todos to delete.
    */
   limit?: number
+}
+
+/**
+ * Todo.subtasks
+ */
+export type Todo$subtasksArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Subtask
+   */
+  select?: Prisma.SubtaskSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Subtask
+   */
+  omit?: Prisma.SubtaskOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.SubtaskInclude<ExtArgs> | null
+  where?: Prisma.SubtaskWhereInput
+  orderBy?: Prisma.SubtaskOrderByWithRelationInput | Prisma.SubtaskOrderByWithRelationInput[]
+  cursor?: Prisma.SubtaskWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.SubtaskScalarFieldEnum | Prisma.SubtaskScalarFieldEnum[]
 }
 
 /**

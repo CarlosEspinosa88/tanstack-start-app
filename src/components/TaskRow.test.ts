@@ -10,9 +10,11 @@ function renderTaskRow(isPending: boolean, readOnly = false) {
       todo: {
         id: 'todo-1',
         title: 'Review release',
+        description: null,
         done: false,
         createdAt: new Date('2026-11-19T12:00:00.000Z'),
         dueDate: null,
+        subtasks: [],
       },
       readOnly,
       isSelected: true,
@@ -20,12 +22,26 @@ function renderTaskRow(isPending: boolean, readOnly = false) {
       isEditing: false,
       isPending,
       editTitle: '',
+      editDescription: '',
       editDueDate: '',
+      newSubtaskTitle: '',
+      editingSubtaskId: null,
+      editingSubtaskTitle: '',
+      pendingSubtaskIds: new Set<string>(),
       onEditTitleChange: () => {},
+      onEditDescriptionChange: () => {},
       onEditDueDateChange: () => {},
+      onNewSubtaskTitleChange: () => {},
       onStartEdit: () => {},
       onCancelEdit: () => {},
       onSaveEdit: () => {},
+      onCreateSubtask: () => {},
+      onStartEditSubtask: () => {},
+      onEditSubtaskTitleChange: () => {},
+      onSaveEditSubtask: () => {},
+      onCancelEditSubtask: () => {},
+      onToggleSubtask: () => {},
+      onDeleteSubtask: () => {},
       onToggle: () => {},
       onSelect: () => {},
       onDelete: () => {},
@@ -58,6 +74,65 @@ test('shared task rows show status without edit or selection controls', () => {
   assert.doesNotMatch(markup, /Mark complete: Review release/)
   assert.doesNotMatch(markup, />Edit</)
   assert.doesNotMatch(markup, />Delete</)
+})
+
+test('task rows show read-only descriptions and completed subtask progress', () => {
+  const markup = renderToStaticMarkup(
+    createElement(TaskRow, {
+      todo: {
+        id: 'todo-1',
+        title: 'Review release',
+        description: 'Check the release notes.',
+        done: false,
+        createdAt: new Date('2026-11-19T12:00:00.000Z'),
+        dueDate: null,
+        subtasks: [
+          {
+            id: 'subtask-1',
+            todoId: 'todo-1',
+            title: 'Check changelog',
+            done: true,
+            createdAt: new Date('2026-11-20T12:00:00.000Z'),
+          },
+        ],
+      },
+      readOnly: true,
+      isSelected: false,
+      isSelectionDisabled: false,
+      isEditing: false,
+      isPending: false,
+      editTitle: '',
+      editDescription: '',
+      editDueDate: '',
+      newSubtaskTitle: '',
+      editingSubtaskId: null,
+      editingSubtaskTitle: '',
+      pendingSubtaskIds: new Set<string>(),
+      onEditTitleChange: () => {},
+      onEditDescriptionChange: () => {},
+      onEditDueDateChange: () => {},
+      onNewSubtaskTitleChange: () => {},
+      onStartEdit: () => {},
+      onCancelEdit: () => {},
+      onSaveEdit: () => {},
+      onCreateSubtask: () => {},
+      onStartEditSubtask: () => {},
+      onEditSubtaskTitleChange: () => {},
+      onSaveEditSubtask: () => {},
+      onCancelEditSubtask: () => {},
+      onToggleSubtask: () => {},
+      onDeleteSubtask: () => {},
+      onToggle: () => {},
+      onSelect: () => {},
+      onDelete: () => {},
+    }),
+  )
+
+  assert.match(markup, /Check the release notes\./)
+  assert.match(markup, /1\/1 subtasks complete/)
+  assert.match(markup, /Check changelog/)
+  assert.doesNotMatch(markup, /Add subtask/)
+  assert.doesNotMatch(markup, /Edit subtask:/)
 })
 
 test('deadline progress compares calendar days and stays within the date range', () => {

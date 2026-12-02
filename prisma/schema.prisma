@@ -48,13 +48,26 @@ enum BoardShareRole {
 model Todo {
   id String @id @default(cuid())
   title String
+  description String? @db.Text
   done Boolean @default(false)
   createdAt DateTime @default(now())
   dueDate DateTime? @db.Date
   user User @relation(fields: [userId], references: [id])
   userId String
+  subtasks Subtask[]
 
   @@index([userId, createdAt, id])
+}
+
+model Subtask {
+  id String @id @default(cuid())
+  title String
+  done Boolean @default(false)
+  createdAt DateTime @default(now())
+  todo Todo @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  todoId String
+
+  @@index([todoId, createdAt, id])
 }
 
 model BoardShare {

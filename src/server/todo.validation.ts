@@ -3,6 +3,7 @@ import { calendarDateSchema, calendarMonthSchema } from '../lib/calendar'
 
 export const CreateTodoInput = z.object({
   title: z.string().trim().min(1).max(140),
+  description: z.string().trim().max(2000).optional(),
   dueDate: z.iso.date().optional(),
   boardOwnerId: z.string().min(1).optional(),
 })
@@ -11,10 +12,12 @@ export const UpdateTodoInput = z.object({
   id: z.string().min(1),
   boardOwnerId: z.string().min(1).optional(),
   title: z.string().trim().min(1).max(140).optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
   done: z.boolean().optional(),
   dueDate: z.iso.date().nullable().optional(),
 }).refine((data) => (
   data.title !== undefined ||
+  data.description !== undefined ||
   data.done !== undefined ||
   data.dueDate !== undefined
 ), {
@@ -23,6 +26,28 @@ export const UpdateTodoInput = z.object({
 
 export const DeleteTodoInput = z.object({
   id: z.string().min(1),
+  boardOwnerId: z.string().min(1).optional(),
+})
+
+export const CreateSubtaskInput = z.object({
+  todoId: z.string().min(1),
+  title: z.string().trim().min(1).max(140),
+  boardOwnerId: z.string().min(1).optional(),
+})
+
+export const UpdateSubtaskInput = z.object({
+  id: z.string().min(1),
+  todoId: z.string().min(1),
+  boardOwnerId: z.string().min(1).optional(),
+  title: z.string().trim().min(1).max(140).optional(),
+  done: z.boolean().optional(),
+}).refine((data) => data.title !== undefined || data.done !== undefined, {
+  message: 'At least one field must be updated',
+})
+
+export const DeleteSubtaskInput = z.object({
+  id: z.string().min(1),
+  todoId: z.string().min(1),
   boardOwnerId: z.string().min(1).optional(),
 })
 

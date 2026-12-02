@@ -29,6 +29,7 @@ test.describe('authenticated dashboard', () => {
   let taskTitle = ''
   let sharedTaskTitle = ''
   let viewerTaskTitle = ''
+  let viewerSubtaskTitle = ''
 
   test.beforeAll(async () => {
     if (!testDatabaseUrl) {
@@ -73,8 +74,12 @@ test.describe('authenticated dashboard', () => {
     })
     viewerOwnerId = viewerOwner.id
     viewerTaskTitle = `viewer-e2e-${randomUUID()}`
-    await prisma.todo.create({
+    const viewerTodo = await prisma.todo.create({
       data: { title: viewerTaskTitle, userId: viewerOwnerId },
+    })
+    viewerSubtaskTitle = `viewer-subtask-e2e-${randomUUID()}`
+    await prisma.subtask.create({
+      data: { title: viewerSubtaskTitle, todoId: viewerTodo.id, done: true },
     })
     await prisma.boardShare.create({
       data: {
@@ -482,6 +487,72 @@ test.describe('authenticated dashboard', () => {
     await expect(row).toHaveCount(0)
   })
 
+  test('task descriptions and subtasks persist and confirm cascading deletion', async ({
+    page,
+  }) => {
+    assert.ok(prisma)
+    const parentId = (await prisma.todo.findFirstOrThrow({
+      where: { userId, title: taskTitle },
+      select: { id: true },
+    })).id
+    await page.goto('/tasks')
+    let taskItem = page.locator(`.task-item[data-todo-id="${parentId}"]`)
+    const taskRow = taskItem.locator('.task-row')
+
+    await expect(taskRow.getByRole('checkbox', { name: `Select task: ${taskTitle}` })).toBeEnabled()
+    await taskRow.getByRole('button', { name: 'Edit', exact: true }).click()
+    await expect(taskRow.getByRole('textbox', { name: `Edit task: ${taskTitle}` })).toBeVisible()
+    await expect(taskItem.locator('.task-description-edit')).toBeVisible()
+    await taskItem.getByLabel(`Description for task: ${taskTitle}`).fill('Review the plan.')
+    await taskRow.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(taskItem.getByText('Review the plan.')).toBeVisible()
+
+    await taskItem.getByLabel(`New subtask for ${taskTitle}`).fill('Draft outline')
+    await taskItem.getByRole('button', { name: 'Add subtask' }).click()
+    await expect(taskItem.getByRole('status')).toHaveText('0/1 subtasks complete')
+    const subtaskRow = taskItem.locator('.task-subtask-row').filter({ hasText: 'Draft outline' })
+    await subtaskRow.getByRole('checkbox').click()
+    await expect(taskItem.getByRole('status')).toHaveText('1/1 subtasks complete')
+    await expect(taskRow.locator('.status-pill')).toHaveText('In progress')
+
+    await taskItem.getByRole('button', { name: 'Edit subtask: Draft outline' }).click()
+    await taskItem.getByRole('textbox', { name: 'Edit subtask: Draft outline' }).fill('Prepare outline')
+    await taskItem.getByRole('button', { name: 'Save', exact: true }).last().click()
+    await expect(taskItem.getByText('Prepare outline')).toBeVisible()
+    await taskItem.getByLabel(`New subtask for ${taskTitle}`).fill('Review examples')
+    await taskItem.getByRole('button', { name: 'Add subtask' }).click()
+    await taskItem.getByRole('button', { name: 'Delete subtask: Prepare outline' }).click()
+    await expect(taskItem.getByText('Prepare outline')).toHaveCount(0)
+    await expect(taskItem.getByRole('status')).toHaveText('0/1 subtasks complete')
+
+    await page.reload()
+    taskItem = page.locator(`.task-item[data-todo-id="${parentId}"]`)
+    await expect(taskItem.getByText('Review the plan.')).toBeVisible()
+    await expect(taskItem.getByText('Review examples')).toBeVisible()
+
+    let deletionMessage = ''
+    page.once('dialog', async (dialog) => {
+      deletionMessage = dialog.message()
+      await dialog.dismiss()
+    })
+    await taskItem.locator('.task-row').getByRole('button', { name: 'Delete' }).click()
+    expect(deletionMessage).toContain('any subtasks')
+    await expect(taskItem).toBeVisible()
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await taskItem.locator('.task-row').getByRole('button', { name: 'Delete' }).click()
+    await expect(taskItem).toHaveCount(0)
+    expect(await prisma.subtask.count({ where: { todoId: parentId } })).toBe(0)
+
+    await page.getByLabel('Description', { exact: true }).fill('Created with details.')
+    await page.getByLabel('New task').fill('Task with an initial description')
+    await page.getByRole('button', { name: 'Add task' }).click()
+    await expect(
+      page.locator('.task-item').filter({ hasText: 'Task with an initial description' })
+        .getByText('Created with details.'),
+    ).toBeVisible()
+  })
+
   test('editors can create, edit, complete, and delete shared-board tasks', async ({
     page,
   }) => {
@@ -491,7 +562,15 @@ test.describe('authenticated dashboard', () => {
       page.getByText('You can create, edit, complete, and delete tasks on this board.'),
     ).toBeVisible()
 
-    const originalRow = page.locator('.task-row').filter({ hasText: sharedTaskTitle })
+    const originalItem = page.locator('.task-item').filter({ hasText: sharedTaskTitle })
+    const originalRow = originalItem.locator('.task-row')
+    const sharedTask = await prisma?.todo.findFirstOrThrow({
+      where: { userId: sharedOwnerId, title: sharedTaskTitle },
+      select: { id: true },
+    })
+    assert.ok(sharedTask)
+    const stableSharedItem = page.locator(`.task-item[data-todo-id="${sharedTask.id}"]`)
+    const stableSharedRow = stableSharedItem.locator('.task-row')
     await expect(originalRow).toBeVisible()
     await expect(
       originalRow.getByRole('checkbox', { name: `Select task: ${sharedTaskTitle}` }),
@@ -500,9 +579,16 @@ test.describe('authenticated dashboard', () => {
     await page
       .getByRole('textbox', { name: `Edit task: ${sharedTaskTitle}` })
       .fill('Updated shared task')
+    await stableSharedRow.getByLabel(`Description for task: ${sharedTaskTitle}`)
+      .fill('Updated by an editor.')
     await page.getByRole('button', { name: 'Save' }).click()
     const editedRow = page.locator('.task-row').filter({ hasText: 'Updated shared task' })
     await expect(editedRow).toBeVisible()
+    const editedItem = page.locator('.task-item').filter({ hasText: 'Updated shared task' })
+    await expect(editedItem.getByText('Updated by an editor.')).toBeVisible()
+    await editedItem.getByLabel('New subtask for Updated shared task').fill('Editor subtask')
+    await editedItem.getByRole('button', { name: 'Add subtask' }).click()
+    await expect(editedItem.getByText('Editor subtask')).toBeVisible()
     await editedRow.getByRole('button', { name: 'Mark complete: Updated shared task' }).click()
     await expect(editedRow.getByText('Completed')).toBeVisible()
 
@@ -525,6 +611,10 @@ test.describe('authenticated dashboard', () => {
 
     const row = page.locator('.task-row').filter({ hasText: viewerTaskTitle })
     await expect(row).toBeVisible()
+    const item = page.locator('.task-item').filter({ hasText: viewerTaskTitle })
+    await expect(item.getByText(viewerSubtaskTitle)).toBeVisible()
+    await expect(item.getByLabel(/Mark subtask complete:/)).toHaveCount(0)
+    await expect(item.getByRole('button', { name: /subtask:/ })).toHaveCount(0)
     await expect(row.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
     await expect(row.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
     await expect(
