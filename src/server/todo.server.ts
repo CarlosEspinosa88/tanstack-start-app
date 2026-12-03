@@ -1,19 +1,25 @@
 import { createServerFn } from '@tanstack/react-start'
 import {
   createBoardTodo,
+  createBoardSubtask,
+  deleteBoardSubtask,
   deleteBoardTodos,
   deleteBoardTodo,
   getTodoDashboardData,
   updateBoardTodos,
+  updateBoardSubtask,
   updateBoardTodo,
 } from './todo-operations'
 import { createTodoRepository } from './todo-prisma-repository'
 import {
   CreateTodoInput,
+  CreateSubtaskInput,
+  DeleteSubtaskInput,
   DeleteTodosInput,
   DeleteTodoInput,
   TodoListInput,
   UpdateTodosInput,
+  UpdateSubtaskInput,
   UpdateTodoInput,
 } from './todo.validation'
 import {
@@ -175,6 +181,7 @@ export const createTodo = createServerFn({ method: 'POST' })
       data.boardOwnerId ?? user.id,
       data.title,
       data.dueDate ? new Date(`${data.dueDate}T00:00:00.000Z`) : undefined,
+      data.description || undefined,
     )
   })
 
@@ -183,15 +190,65 @@ export const updateTodo = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
-    const { dueDate: dueDateInput, boardOwnerId, ...fields } = data
+    const {
+      dueDate: dueDateInput,
+      description: descriptionInput,
+      boardOwnerId,
+      ...fields
+    } = data
     const dueDate = typeof dueDateInput === 'string'
       ? new Date(`${dueDateInput}T00:00:00.000Z`)
       : dueDateInput
+    const description = typeof descriptionInput === 'string'
+      ? descriptionInput || null
+      : descriptionInput
     return updateBoardTodo(
       createTodoRepository(prisma),
       user.id,
       boardOwnerId ?? user.id,
-      { ...fields, dueDate },
+      { ...fields, dueDate, description },
+    )
+  })
+
+export const createSubtask = createServerFn({ method: 'POST' })
+  .inputValidator(CreateSubtaskInput)
+  .handler(async ({ data }) => {
+    const user = await requireRequestUser()
+    const { prisma } = await import('./db')
+    return createBoardSubtask(
+      createTodoRepository(prisma),
+      user.id,
+      data.boardOwnerId ?? user.id,
+      data.todoId,
+      data.title,
+    )
+  })
+
+export const updateSubtask = createServerFn({ method: 'POST' })
+  .inputValidator(UpdateSubtaskInput)
+  .handler(async ({ data }) => {
+    const user = await requireRequestUser()
+    const { prisma } = await import('./db')
+    const { boardOwnerId, ...input } = data
+    return updateBoardSubtask(
+      createTodoRepository(prisma),
+      user.id,
+      boardOwnerId ?? user.id,
+      input,
+    )
+  })
+
+export const deleteSubtask = createServerFn({ method: 'POST' })
+  .inputValidator(DeleteSubtaskInput)
+  .handler(async ({ data }) => {
+    const user = await requireRequestUser()
+    const { prisma } = await import('./db')
+    return deleteBoardSubtask(
+      createTodoRepository(prisma),
+      user.id,
+      data.boardOwnerId ?? user.id,
+      data.todoId,
+      data.id,
     )
   })
 

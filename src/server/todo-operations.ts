@@ -4,10 +4,20 @@ import { monthRange } from '../lib/calendar'
 export type TodoRecord = {
   id: string
   title: string
+  description: string | null
   done: boolean
   createdAt: Date
   dueDate: Date | null
   userId: string
+  subtasks: SubtaskRecord[]
+}
+
+export type SubtaskRecord = {
+  id: string
+  todoId: string
+  title: string
+  done: boolean
+  createdAt: Date
 }
 
 export type TodoWhere = {
@@ -50,6 +60,7 @@ export type TodoRepository = {
   }): Promise<{ date: string; count: number }[]>
   create(args: {
     title: string
+    description?: string
     dueDate?: Date
     actorId: string
     boardOwnerId: string
@@ -59,6 +70,7 @@ export type TodoRepository = {
     actorId: string
     boardOwnerId: string
     title?: string
+    description?: string | null
     done?: boolean
     dueDate?: Date | null
   }): Promise<TodoRecord | null>
@@ -78,6 +90,26 @@ export type TodoRepository = {
     actorId: string
     boardOwnerId: string
   }): Promise<number>
+  createSubtask(args: {
+    todoId: string
+    title: string
+    actorId: string
+    boardOwnerId: string
+  }): Promise<SubtaskRecord | null>
+  updateSubtask(args: {
+    id: string
+    todoId: string
+    actorId: string
+    boardOwnerId: string
+    title?: string
+    done?: boolean
+  }): Promise<SubtaskRecord | null>
+  deleteSubtask(args: {
+    id: string
+    todoId: string
+    actorId: string
+    boardOwnerId: string
+  }): Promise<boolean>
 }
 
 const pageSize = 20
@@ -133,8 +165,9 @@ export async function createBoardTodo(
   boardOwnerId: string,
   title: string,
   dueDate?: Date,
+  description?: string,
 ) {
-  return repository.create({ title, dueDate, actorId, boardOwnerId })
+  return repository.create({ title, description, dueDate, actorId, boardOwnerId })
 }
 
 export async function updateBoardTodo(
@@ -144,6 +177,7 @@ export async function updateBoardTodo(
   input: {
     id: string
     title?: string
+    description?: string | null
     done?: boolean
     dueDate?: Date | null
   },
@@ -187,4 +221,68 @@ export function deleteBoardTodos(
   ids: string[],
 ) {
   return repository.deleteManyFromBoard({ ids, actorId, boardOwnerId })
+}
+
+export async function createBoardSubtask(
+  repository: TodoRepository,
+  actorId: string,
+  boardOwnerId: string,
+  todoId: string,
+  title: string,
+) {
+  const subtask = await repository.createSubtask({
+    todoId,
+    title,
+    actorId,
+    boardOwnerId,
+  })
+
+  if (!subtask) {
+    throw new Error('Todo not found')
+  }
+
+  return subtask
+}
+
+export async function updateBoardSubtask(
+  repository: TodoRepository,
+  actorId: string,
+  boardOwnerId: string,
+  input: {
+    id: string
+    todoId: string
+    title?: string
+    done?: boolean
+  },
+) {
+  const subtask = await repository.updateSubtask({
+    ...input,
+    actorId,
+    boardOwnerId,
+  })
+
+  if (!subtask) {
+    throw new Error('Subtask not found')
+  }
+
+  return subtask
+}
+
+export async function deleteBoardSubtask(
+  repository: TodoRepository,
+  actorId: string,
+  boardOwnerId: string,
+  todoId: string,
+  id: string,
+) {
+  const deleted = await repository.deleteSubtask({
+    id,
+    todoId,
+    actorId,
+    boardOwnerId,
+  })
+
+  if (!deleted) {
+    throw new Error('Subtask not found')
+  }
 }

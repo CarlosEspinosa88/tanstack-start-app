@@ -51,6 +51,7 @@ export const AnyNull = runtime.objectEnumValues.instances.AnyNull
 export const ModelName = {
   User: 'User',
   Todo: 'Todo',
+  Subtask: 'Subtask',
   BoardShare: 'BoardShare'
 } as const
 
@@ -87,6 +88,7 @@ export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof User
 export const TodoScalarFieldEnum = {
   id: 'id',
   title: 'title',
+  description: 'description',
   done: 'done',
   createdAt: 'createdAt',
   dueDate: 'dueDate',
@@ -94,6 +96,17 @@ export const TodoScalarFieldEnum = {
 } as const
 
 export type TodoScalarFieldEnum = (typeof TodoScalarFieldEnum)[keyof typeof TodoScalarFieldEnum]
+
+
+export const SubtaskScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  done: 'done',
+  createdAt: 'createdAt',
+  todoId: 'todoId'
+} as const
+
+export type SubtaskScalarFieldEnum = (typeof SubtaskScalarFieldEnum)[keyof typeof SubtaskScalarFieldEnum]
 
 
 export const BoardShareScalarFieldEnum = {

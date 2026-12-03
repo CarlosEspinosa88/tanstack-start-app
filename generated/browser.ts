@@ -28,6 +28,11 @@ export type User = Prisma.UserModel
  */
 export type Todo = Prisma.TodoModel
 /**
+ * Model Subtask
+ * 
+ */
+export type Subtask = Prisma.SubtaskModel
+/**
  * Model BoardShare
  * 
  */

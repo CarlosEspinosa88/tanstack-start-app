@@ -67,6 +67,8 @@ The production Vercel build runs `prisma migrate deploy` before building the app
 
 The board-role migration is additive: existing shares default to view-only, and older application code remains compatible with that database schema. Roll back application code without reverting the migration; do not remove the role column or enum while any deployment may use editor permissions.
 
+Task descriptions and subtasks use an additive migration: existing tasks keep a `NULL` description, and the new subtask table references its parent task with cascading deletion. Apply the migration before deploying code that reads or writes these fields. Rolling back application code is safe while leaving the new column and table in place; do not reverse the migration after users have created descriptions or subtasks, since that would discard data. Prefer a forward fix or a separately reviewed data-preserving migration.
+
 ## AI delivery pipeline
 
 See the [issue-to-Draft-PR operator guide](.github/extensions/issue-to-draft-pr/README.md) for the approved local workflow. Daily findings are proposals and do not authorize implementation; a human must apply `ai:approved` to each issue before execution. The workflow creates Draft PRs only and never merges or deploys.

@@ -3,12 +3,15 @@ import { randomUUID } from 'node:crypto'
 import test from 'node:test'
 import { PrismaClient } from '../../generated/client'
 import {
+  createBoardSubtask,
   createBoardTodo,
+  deleteBoardSubtask,
   deleteBoardTodo,
   deleteBoardTodos,
   getTodoDashboardData,
   updateBoardTodo,
   updateBoardTodos,
+  updateBoardSubtask,
 } from './todo-operations'
 import { createTodoRepository } from './todo-prisma-repository'
 import {
@@ -161,6 +164,49 @@ test(
         'Editor-created task',
       )
       assert.equal(editorTodo.userId, firstUser.id)
+      await updateBoardTodo(repository, editor.id, firstUser.id, {
+        id: editorTodo.id,
+        description: 'Break the work into clear steps.',
+      })
+      const editorSubtask = await createBoardSubtask(
+        repository,
+        editor.id,
+        firstUser.id,
+        editorTodo.id,
+        'Prepare the first step',
+      )
+      const deletableSubtask = await createBoardSubtask(
+        repository,
+        editor.id,
+        firstUser.id,
+        editorTodo.id,
+        'Temporary step',
+      )
+      await updateBoardSubtask(repository, editor.id, firstUser.id, {
+        id: editorSubtask.id,
+        todoId: editorTodo.id,
+        title: 'Prepare the outline',
+        done: true,
+      })
+      await deleteBoardSubtask(
+        repository,
+        editor.id,
+        firstUser.id,
+        editorTodo.id,
+        deletableSubtask.id,
+      )
+      assert.equal(
+        await prisma.subtask.count({ where: { id: deletableSubtask.id } }),
+        0,
+      )
+      const persistedEditorTodo = await prisma.todo.findUniqueOrThrow({
+        where: { id: editorTodo.id },
+        include: { subtasks: true },
+      })
+      assert.equal(persistedEditorTodo.description, 'Break the work into clear steps.')
+      assert.equal(persistedEditorTodo.done, false)
+      assert.equal(persistedEditorTodo.subtasks[0]?.title, 'Prepare the outline')
+      assert.equal(persistedEditorTodo.subtasks[0]?.done, true)
       assert.equal(
         await prisma.todo.count({
           where: {
@@ -190,18 +236,24 @@ test(
           .title,
         'Edited by collaborator',
       )
+      const bulkEditorTodo = await createBoardTodo(
+        repository,
+        editor.id,
+        firstUser.id,
+        'Bulk editor task',
+      )
       assert.equal(
         await updateBoardTodos(
           repository,
           editor.id,
           firstUser.id,
-          [editorTodo.id],
+          [bulkEditorTodo.id],
           true,
         ),
         1,
       )
       assert.equal(
-        await deleteBoardTodos(repository, editor.id, firstUser.id, [editorTodo.id]),
+        await deleteBoardTodos(repository, editor.id, firstUser.id, [bulkEditorTodo.id]),
         1,
       )
 
@@ -219,6 +271,32 @@ test(
           'Viewer-created task',
         ),
         { message: 'Board not found' },
+      )
+      await assert.rejects(
+        createBoardSubtask(
+          repository,
+          viewer.id,
+          firstUser.id,
+          editorTodo.id,
+          'Viewer-created subtask',
+        ),
+        { message: 'Todo not found' },
+      )
+      await assert.rejects(
+        updateBoardSubtask(repository, viewer.id, firstUser.id, {
+          id: editorSubtask.id,
+          todoId: editorTodo.id,
+          done: false,
+        }),
+        { message: 'Subtask not found' },
+      )
+      await assert.rejects(
+        updateBoardSubtask(repository, secondUser.id, firstUser.id, {
+          id: editorSubtask.id,
+          todoId: editorTodo.id,
+          done: false,
+        }),
+        { message: 'Subtask not found' },
       )
       await assert.rejects(
         updateBoardTodo(repository, viewer.id, firstUser.id, {
@@ -310,6 +388,19 @@ test(
         (await prisma.todo.findUniqueOrThrow({ where: { id: revokedTodo.id } }))
           .done,
         false,
+      )
+      await assert.rejects(
+        updateBoardSubtask(repository, editor.id, firstUser.id, {
+          id: editorSubtask.id,
+          todoId: editorTodo.id,
+          done: false,
+        }),
+        { message: 'Subtask not found' },
+      )
+      await deleteBoardTodo(repository, firstUser.id, firstUser.id, editorTodo.id)
+      assert.equal(
+        await prisma.subtask.count({ where: { todoId: editorTodo.id } }),
+        0,
       )
 
       const bulkTodo = await createBoardTodo(

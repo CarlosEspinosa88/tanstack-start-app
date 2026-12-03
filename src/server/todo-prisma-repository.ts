@@ -2,6 +2,10 @@ import type { PrismaClient } from '../../generated/client'
 import type { TodoRepository } from './todo-operations'
 
 export function createTodoRepository(prisma: PrismaClient): TodoRepository {
+  const todoInclude = {
+    subtasks: { orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }] },
+  }
+
   function boardTodoAccess(actorId: string, boardOwnerId: string) {
     return {
       userId: boardOwnerId,
@@ -46,6 +50,7 @@ export function createTodoRepository(prisma: PrismaClient): TodoRepository {
       prisma.todo.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: todoInclude,
         skip,
         take,
       }),
@@ -70,11 +75,11 @@ export function createTodoRepository(prisma: PrismaClient): TodoRepository {
         ? [{ date: group.dueDate.toISOString().slice(0, 10), count: group._count._all }]
         : [])
     },
-    create: ({ title, actorId, boardOwnerId, dueDate }) => {
-      const data = { title, userId: boardOwnerId, dueDate }
+    create: ({ title, description, actorId, boardOwnerId, dueDate }) => {
+      const data = { title, description, userId: boardOwnerId, dueDate }
 
       if (actorId === boardOwnerId) {
-        return prisma.todo.create({ data })
+        return prisma.todo.create({ data, include: todoInclude })
       }
 
       return prisma.$transaction(async (transaction) => {
@@ -92,16 +97,25 @@ export function createTodoRepository(prisma: PrismaClient): TodoRepository {
           throw new Error('Board not found')
         }
 
-        return transaction.todo.create({ data })
+        return transaction.todo.create({ data, include: todoInclude })
       }, { isolationLevel: 'Serializable' })
     },
     updateOnBoard: async ({ id, actorId, boardOwnerId, ...data }) => {
-      const result = await prisma.todo.updateManyAndReturn({
-        where: { id, ...boardTodoAccess(actorId, boardOwnerId) },
-        data,
-      })
+      return prisma.$transaction(async (transaction) => {
+        const result = await transaction.todo.updateMany({
+          where: { id, ...boardTodoAccess(actorId, boardOwnerId) },
+          data,
+        })
 
-      return result[0] ?? null
+        if (result.count === 0) {
+          return null
+        }
+
+        return transaction.todo.findFirst({
+          where: { id, ...boardTodoAccess(actorId, boardOwnerId) },
+          include: todoInclude,
+        })
+      }, { isolationLevel: 'Serializable' })
     },
     deleteFromBoard: async ({ id, actorId, boardOwnerId }) => {
       const result = await prisma.todo.deleteMany({
@@ -118,5 +132,46 @@ export function createTodoRepository(prisma: PrismaClient): TodoRepository {
       prisma.todo.deleteMany({
         where: { id: { in: ids }, ...boardTodoAccess(actorId, boardOwnerId) },
       }).then((result) => result.count),
+    createSubtask: async ({ todoId, title, actorId, boardOwnerId }) => {
+      const subtask = await prisma.$transaction(async (transaction) => {
+        const parent = await transaction.todo.findFirst({
+          where: { id: todoId, ...boardTodoAccess(actorId, boardOwnerId) },
+          select: { id: true },
+        })
+
+        if (!parent) {
+          return null
+        }
+
+        return transaction.subtask.create({
+          data: { todoId, title },
+        })
+      }, { isolationLevel: 'Serializable' })
+
+      return subtask
+    },
+    updateSubtask: async ({ id, todoId, actorId, boardOwnerId, ...data }) => {
+      const result = await prisma.subtask.updateManyAndReturn({
+        where: {
+          id,
+          todoId,
+          todo: { is: boardTodoAccess(actorId, boardOwnerId) },
+        },
+        data,
+      })
+
+      return result[0] ?? null
+    },
+    deleteSubtask: async ({ id, todoId, actorId, boardOwnerId }) => {
+      const result = await prisma.subtask.deleteMany({
+        where: {
+          id,
+          todoId,
+          todo: { is: boardTodoAccess(actorId, boardOwnerId) },
+        },
+      })
+
+      return result.count > 0
+    },
   }
 }
