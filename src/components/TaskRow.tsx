@@ -93,6 +93,18 @@ export function TaskRow({
     }
   }
 
+  function handleSubtaskEditKeyDown(event: KeyboardEvent<HTMLInputElement>, id: string) {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      onSaveEditSubtask(id)
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      onCancelEditSubtask()
+    }
+  }
+
   const dueDateProgress = todo.dueDate
     ? getDueDateProgress(todo.createdAt, todo.dueDate, new Date())
     : null
@@ -273,7 +285,7 @@ export function TaskRow({
                             autoFocus
                             maxLength={140}
                             onChange={(event) => onEditSubtaskTitleChange(event.currentTarget.value)}
-                            onKeyDown={handleEditKeyDown}
+                            onKeyDown={(event) => handleSubtaskEditKeyDown(event, subtask.id)}
                             value={editingSubtaskTitle}
                           />
                           <span className="task-actions">

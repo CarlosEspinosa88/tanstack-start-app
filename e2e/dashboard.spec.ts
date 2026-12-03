@@ -516,11 +516,20 @@ test.describe('authenticated dashboard', () => {
     await expect(taskRow.locator('.status-pill')).toHaveText('In progress')
 
     await taskItem.getByRole('button', { name: 'Edit subtask: Draft outline' }).click()
-    await taskItem.getByRole('textbox', { name: 'Edit subtask: Draft outline' }).fill('Prepare outline')
-    await taskItem.getByRole('button', { name: 'Save', exact: true }).last().click()
+    const subtaskEditor = taskItem.getByRole('textbox', { name: 'Edit subtask: Draft outline' })
+    await subtaskEditor.fill('Prepare outline')
+    await subtaskEditor.press('Enter')
     await expect(taskItem.getByText('Prepare outline')).toBeVisible()
     await taskItem.getByLabel(`New subtask for ${taskTitle}`).fill('Review examples')
     await taskItem.getByRole('button', { name: 'Add subtask' }).click()
+    await taskItem.getByRole('button', { name: 'Edit subtask: Review examples' }).click()
+    const cancelledSubtaskEditor = taskItem.getByRole('textbox', {
+      name: 'Edit subtask: Review examples',
+    })
+    await cancelledSubtaskEditor.fill('Discarded edit')
+    await cancelledSubtaskEditor.press('Escape')
+    await expect(taskItem.getByText('Review examples')).toBeVisible()
+    await expect(taskItem.getByText('Discarded edit')).toHaveCount(0)
     await taskItem.getByRole('button', { name: 'Delete subtask: Prepare outline' }).click()
     await expect(taskItem.getByText('Prepare outline')).toHaveCount(0)
     await expect(taskItem.getByRole('status')).toHaveText('0/1 subtasks complete')
