@@ -12,13 +12,11 @@ import {
   changeBoardShareRoleAction,
   inviteToBoardAction,
   leaveBoardShareAction,
+  loadDashboard,
   respondToBoardInvitationAction,
   revokeBoardShareAction,
-} from '../server/todo.server'
-import {
-  dashboardSearchSchema,
-  loadDashboard,
-} from '../lib/dashboard-data'
+} from '../server/todo'
+import { dashboardSearchSchema } from '../lib/dashboard-data'
 
 type ActivityPeriod = '7d' | '30d'
 type ProgressStyle = CSSProperties & { '--progress': string }
@@ -27,7 +25,8 @@ export const Route = createFileRoute('/')({
   validateSearch: dashboardSearchSchema,
   loaderDeps: ({ search }) => search,
   component: Home,
-  loader: async ({ deps }) => loadDashboard(deps, '/'),
+  loader: async ({ deps }) =>
+    loadDashboard({ data: { search: deps, route: '/' } }),
 })
 
 function Home() {

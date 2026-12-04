@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getBoardSharing } from '../server/todo.server'
+import { getBoardSharing } from '../server/todo'
 
 type BoardPermission = 'VIEWER' | 'EDITOR' | 'missing' | 'unknown'
 

@@ -7,17 +7,15 @@ import {
 import { useEffect, useState } from 'react'
 import { TaskManager } from '../components/TaskManager'
 import { SidebarCalendar } from '../components/SidebarCalendar'
-import {
-  dashboardSearchSchema,
-  loadDashboard,
-} from '../lib/dashboard-data'
+import { dashboardSearchSchema } from '../lib/dashboard-data'
 import { useBoardPermission } from '../lib/use-board-permission'
-import { leaveBoardShareAction } from '../server/todo.server'
+import { leaveBoardShareAction, loadDashboard } from '../server/todo'
 
 export const Route = createFileRoute('/tasks')({
   validateSearch: dashboardSearchSchema,
   loaderDeps: ({ search }) => search,
-  loader: async ({ deps }) => loadDashboard(deps, '/tasks'),
+  loader: async ({ deps }) =>
+    loadDashboard({ data: { search: deps, route: '/tasks' } }),
   pendingComponent: TasksPending,
   errorComponent: TasksError,
   component: TasksRoute,

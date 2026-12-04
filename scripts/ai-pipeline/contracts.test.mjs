@@ -8,6 +8,7 @@ import {
   branchSlug,
   isProtectedPath,
   isRepositoryRemote,
+  transitionIssueLabels,
   validateIssueGate,
 } from "./contracts.mjs";
 
@@ -37,6 +38,47 @@ test("rejects duplicate, blocked, in-progress, ready, and risk-high issues", () 
 
 test("allows an open approved issue with no conflicting labels", () => {
   assert.equal(validateIssueGate(issue()).ok, true);
+});
+
+test("transitions issue labels by adding the next state before removing the previous state", async () => {
+  const transitions = [
+    [AI_LABELS.inProgress, AI_LABELS.needsApproval],
+    [AI_LABELS.prReady, AI_LABELS.inProgress],
+    [AI_LABELS.blocked, AI_LABELS.inProgress],
+  ];
+
+  for (const [addLabel, removeLabel] of transitions) {
+    const calls = [];
+    await transitionIssueLabels(
+      123,
+      addLabel,
+      removeLabel,
+      async (...args) => calls.push(["add", ...args]),
+      async (...args) => calls.push(["remove", ...args]),
+    );
+    assert.deepEqual(calls, [
+      ["add", 123, addLabel],
+      ["remove", 123, removeLabel],
+    ]);
+  }
+});
+
+test("keeps the previous issue label if adding the next state fails", async () => {
+  const calls = [];
+  await assert.rejects(
+    transitionIssueLabels(
+      123,
+      AI_LABELS.inProgress,
+      AI_LABELS.needsApproval,
+      async () => {
+        calls.push("add");
+        throw new Error("GitHub API unavailable");
+      },
+      async () => calls.push("remove"),
+    ),
+    /GitHub API unavailable/,
+  );
+  assert.deepEqual(calls, ["add"]);
 });
 
 test("blocks high-risk, migration, authorization, and secret-access plans", () => {
