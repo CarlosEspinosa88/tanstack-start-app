@@ -26,7 +26,7 @@
   "description": "",
   "dependencies": {
     "@prisma/client": "^6.19.0",
-    "@tanstack/react-router": "^1.134.13",
+    "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-start": "^1.134.13",
     "cookie": "^1.0.2",
     "dotenv": "^17.2.3",
