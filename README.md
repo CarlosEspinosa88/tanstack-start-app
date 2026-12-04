@@ -57,13 +57,13 @@ npm run prisma:migrate
 npm run prisma:seed
 ```
 
-The sample user is `demo@todo.dev`. Database configuration is read from `DATABASE_URL` in `prisma.config.ts` and `prisma/schema.prisma`.
+The sample user is `demo@todo.dev`. Prisma CLI configuration is read from `prisma.config.ts`; the application connects using `DATABASE_URL`.
 
 ## Production release checks
 
 Configure `DATABASE_URL`, `DIRECT_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and a strong `JWT_SECRET` in Vercel's Production environment. Use the Supabase pooled connection for `DATABASE_URL` and a direct or session-pooler connection for `DIRECT_URL`, which Prisma uses to apply migrations. Set the Google redirect URI to the exact HTTPS callback URL (`https://<your-domain>/auth/callback`) and register that same URL with Google. Production session and OAuth state cookies are marked `Secure`; deploy behind HTTPS.
 
-The production Vercel build runs `prisma migrate deploy` before building the app. Preview deployments do not run migrations. Verify the deployed app can complete Google sign-in, create/edit/complete/delete a task, and cannot access a task owned by a different account. CI validates the Prisma schema, tests OAuth callback and logout response flows, runs CRUD, bulk-action, and ownership integration tests against PostgreSQL, checks dashboard behavior in Chromium at mobile and desktop sizes, checks TypeScript, and builds the production app including the Prisma engine packaging check.
+The production Vercel build runs `prisma migrate deploy` before building the app. Preview deployments do not run migrations. Verify the deployed app can complete Google sign-in, create/edit/complete/delete a task, and cannot access a task owned by a different account. CI validates the Prisma schema, tests OAuth callback and logout response flows, runs CRUD, bulk-action, and ownership integration tests against PostgreSQL, checks dashboard behavior in Chromium at mobile and desktop sizes, checks TypeScript, and builds the production app.
 
 The board-role migration is additive: existing shares default to view-only, and older application code remains compatible with that database schema. Roll back application code without reverting the migration; do not remove the role column or enum while any deployment may use editor permissions.
 
@@ -78,7 +78,7 @@ See the [issue-to-Draft-PR operator guide](.github/extensions/issue-to-draft-pr/
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the Vite development server |
-| `npm run build` | Apply migrations on Vercel production builds, regenerate Prisma Client for the build platform, then package its query engine with the production build |
+| `npm run build` | Apply migrations on Vercel production builds, regenerate Prisma Client, then build the production app |
 | `npm run preview` | Preview the production build |
 | `npm test` | Run focused unit tests |
 | `npm run test:e2e` | Run Chromium dashboard tests; set `TEST_DATABASE_URL` and install the browser with `npx playwright install chromium` (tests skip without the database) |

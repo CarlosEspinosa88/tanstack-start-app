@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { PrismaPg } from '@prisma/adapter-pg'
 import jwt from 'jsonwebtoken'
 import { PrismaClient } from '../generated/client'
 
@@ -36,7 +37,9 @@ test.describe('authenticated dashboard', () => {
       return
     }
 
-    prisma = new PrismaClient({ datasources: { db: { url: testDatabaseUrl } } })
+    prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: testDatabaseUrl }),
+    })
     const suffix = randomUUID()
     const user = await prisma.user.create({
       data: {

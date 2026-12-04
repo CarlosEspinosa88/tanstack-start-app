@@ -14,7 +14,7 @@ import {
   updateTodos,
   updateSubtask,
   updateTodo,
-} from '../server/todo.server'
+} from '../server/todo'
 import type { TodoRecord } from '../server/todo-operations'
 import type { DashboardSearch } from '../lib/dashboard-data'
 
