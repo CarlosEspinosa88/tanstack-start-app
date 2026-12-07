@@ -16,6 +16,7 @@ import {
   branchSlug,
   isProtectedPath,
   safeIssueSnapshot,
+  transitionIssueLabels,
   validateIssueGate,
 } from "../../../scripts/ai-pipeline/contracts.mjs";
 
@@ -207,8 +208,13 @@ async function markBlocked(issueNumber, reasons) {
   const signal = activeSignal;
   activeSignal = undefined;
   try {
-    await addIssueLabel(issueNumber, AI_LABELS.blocked);
-    await removeIssueLabel(issueNumber, AI_LABELS.inProgress);
+    await transitionIssueLabels(
+      issueNumber,
+      AI_LABELS.blocked,
+      AI_LABELS.inProgress,
+      addIssueLabel,
+      removeIssueLabel,
+    );
     await commentOnIssue(issueNumber, `**AI delivery blocked.** Human intervention is required before this issue can be retried.\\n\\n- ${summary || "The workflow stopped before producing a reviewable change."}\\n\\nThe workflow did not merge or deploy anything.`);
   } catch {
     // The main error is returned even if GitHub label/comment updates fail.
@@ -409,8 +415,13 @@ const issueToDraftPr = defineWorkflow({
       }
 
       ctx.log(`Plan accepted at ${plan.risk} risk; migrations, authz changes, secrets and protected paths are excluded.`);
-      await addIssueLabel(issueNumber, AI_LABELS.inProgress);
-      await removeIssueLabel(issueNumber, AI_LABELS.needsApproval);
+      await transitionIssueLabels(
+        issueNumber,
+        AI_LABELS.inProgress,
+        AI_LABELS.needsApproval,
+        addIssueLabel,
+        removeIssueLabel,
+      );
       branch = await createWorkingBranch(issue);
 
       ctx.phase("Implementation");
@@ -553,8 +564,13 @@ const issueToDraftPr = defineWorkflow({
         "--body", prBody,
       ], { timeout: 180_000 });
 
-      await addIssueLabel(issueNumber, AI_LABELS.prReady);
-      await removeIssueLabel(issueNumber, AI_LABELS.inProgress);
+      await transitionIssueLabels(
+        issueNumber,
+        AI_LABELS.prReady,
+        AI_LABELS.inProgress,
+        addIssueLabel,
+        removeIssueLabel,
+      );
       await commentOnIssue(issueNumber, `AI delivery prepared a **Draft PR** for human review: ${prUrl}\n\nThe pipeline did not merge or deploy anything.`);
       ctx.log(`Draft PR created: ${prUrl}`);
       return {

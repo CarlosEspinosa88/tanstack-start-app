@@ -1,4 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
+import { redirect } from '@tanstack/react-router'
+import { z } from 'zod'
+import { dashboardSearchSchema } from '../lib/dashboard-data'
 import {
   createBoardTodo,
   createBoardSubtask,
@@ -60,12 +63,63 @@ async function requireRequestUser() {
   return user
 }
 
+export const loadDashboard = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({
+      search: dashboardSearchSchema,
+      route: z.enum(['/', '/tasks']),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const user = await getRequestUser()
+
+    if (!user) {
+      throw redirect({ to: '/login', search: { error: undefined } })
+    }
+
+    const boardOwnerId = data.search.board ?? user.id
+    const { prisma } = await import('./db')
+    const [dashboard, sharing] = await Promise.all([
+      (async () => {
+        await ensureBoardViewAccess(
+          createBoardSharingRepository(prisma),
+          boardOwnerId,
+          user.id,
+        )
+
+        return getTodoDashboardData(
+          createTodoRepository(prisma),
+          boardOwnerId,
+          {
+            page: data.search.page,
+            status: data.search.status,
+            search: data.search.search,
+            period: data.search.period,
+            dueDate: data.search.dueDate,
+            month:
+              data.search.month ?? data.search.dueDate?.slice(0, 7),
+          },
+        )
+      })(),
+      getBoardSharingData(createBoardSharingRepository(prisma), user.id),
+    ])
+
+    if (dashboard.pagination.page !== data.search.page) {
+      throw redirect({
+        to: data.route,
+        search: { ...data.search, page: dashboard.pagination.page },
+      })
+    }
+
+    return { user, dashboard, sharing }
+  })
+
 export const getCurrentUser = createServerFn({ method: 'GET' }).handler(
   getRequestUser,
 )
 
 export const getTodoDashboard = createServerFn({ method: 'GET' })
-  .inputValidator(TodoListInput)
+  .validator(TodoListInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -94,7 +148,7 @@ export const getBoardSharing = createServerFn({ method: 'GET' }).handler(
 )
 
 export const inviteToBoardAction = createServerFn({ method: 'POST' })
-  .inputValidator(InviteToBoardInput)
+  .validator(InviteToBoardInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -109,7 +163,7 @@ export const inviteToBoardAction = createServerFn({ method: 'POST' })
 export const respondToBoardInvitationAction = createServerFn({
   method: 'POST',
 })
-  .inputValidator(RespondToBoardInvitationInput)
+  .validator(RespondToBoardInvitationInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -122,7 +176,7 @@ export const respondToBoardInvitationAction = createServerFn({
   })
 
 export const revokeBoardShareAction = createServerFn({ method: 'POST' })
-  .inputValidator(RevokeBoardShareInput)
+  .validator(RevokeBoardShareInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -134,7 +188,7 @@ export const revokeBoardShareAction = createServerFn({ method: 'POST' })
   })
 
 export const changeBoardShareRoleAction = createServerFn({ method: 'POST' })
-  .inputValidator(ChangeBoardShareRoleInput)
+  .validator(ChangeBoardShareRoleInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -147,7 +201,7 @@ export const changeBoardShareRoleAction = createServerFn({ method: 'POST' })
   })
 
 export const cancelBoardInvitationAction = createServerFn({ method: 'POST' })
-  .inputValidator(BoardShareLifecycleInput)
+  .validator(BoardShareLifecycleInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -159,7 +213,7 @@ export const cancelBoardInvitationAction = createServerFn({ method: 'POST' })
   })
 
 export const leaveBoardShareAction = createServerFn({ method: 'POST' })
-  .inputValidator(BoardShareLifecycleInput)
+  .validator(BoardShareLifecycleInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -171,7 +225,7 @@ export const leaveBoardShareAction = createServerFn({ method: 'POST' })
   })
 
 export const createTodo = createServerFn({ method: 'POST' })
-  .inputValidator(CreateTodoInput)
+  .validator(CreateTodoInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -186,7 +240,7 @@ export const createTodo = createServerFn({ method: 'POST' })
   })
 
 export const updateTodo = createServerFn({ method: 'POST' })
-  .inputValidator(UpdateTodoInput)
+  .validator(UpdateTodoInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -211,7 +265,7 @@ export const updateTodo = createServerFn({ method: 'POST' })
   })
 
 export const createSubtask = createServerFn({ method: 'POST' })
-  .inputValidator(CreateSubtaskInput)
+  .validator(CreateSubtaskInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -225,7 +279,7 @@ export const createSubtask = createServerFn({ method: 'POST' })
   })
 
 export const updateSubtask = createServerFn({ method: 'POST' })
-  .inputValidator(UpdateSubtaskInput)
+  .validator(UpdateSubtaskInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -239,7 +293,7 @@ export const updateSubtask = createServerFn({ method: 'POST' })
   })
 
 export const deleteSubtask = createServerFn({ method: 'POST' })
-  .inputValidator(DeleteSubtaskInput)
+  .validator(DeleteSubtaskInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -253,7 +307,7 @@ export const deleteSubtask = createServerFn({ method: 'POST' })
   })
 
 export const deleteTodo = createServerFn({ method: 'POST' })
-  .inputValidator(DeleteTodoInput)
+  .validator(DeleteTodoInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -266,7 +320,7 @@ export const deleteTodo = createServerFn({ method: 'POST' })
   })
 
 export const updateTodos = createServerFn({ method: 'POST' })
-  .inputValidator(UpdateTodosInput)
+  .validator(UpdateTodosInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')
@@ -281,7 +335,7 @@ export const updateTodos = createServerFn({ method: 'POST' })
   })
 
 export const deleteTodos = createServerFn({ method: 'POST' })
-  .inputValidator(DeleteTodosInput)
+  .validator(DeleteTodosInput)
   .handler(async ({ data }) => {
     const user = await requireRequestUser()
     const { prisma } = await import('./db')

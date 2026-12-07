@@ -1,7 +1,17 @@
+import { PrismaPg } from '@prisma/adapter-pg'
+import 'dotenv/config'
 import { PrismaClient } from '../generated/client'
 import mockData from '../src/data/mock-data.json'
 
-const prisma = new PrismaClient()
+const connectionString = process.env.DATABASE_URL
+
+if (!connectionString) {
+  throw new Error('DATABASE_URL must be set')
+}
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString }),
+})
 
 async function main() {
   const users = await Promise.all(

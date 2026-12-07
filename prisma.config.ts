@@ -7,7 +7,6 @@ export default defineConfig({
     path: "prisma/migrations",
     seed: 'tsx prisma/seed.ts',
   },
-  engine: "classic",
   datasource: {
     url: process.env.DIRECT_URL ?? env("DATABASE_URL"),
   },

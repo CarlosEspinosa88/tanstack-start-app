@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16-alpine
@@ -44,7 +44,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.13.0
+          node-version: 22.22.0
           cache: npm
 
       - name: Install dependencies
@@ -62,6 +62,36 @@ jobs:
       - name: Apply database migrations
         run: npm run prisma:deploy
 
+      - name: Run OWASP ZAP baseline scan against the local app
+        run: |
+          GOOGLE_CLIENT_ID=ci-scan-client \
+          GOOGLE_CLIENT_SECRET=ci-scan-secret \
+          GOOGLE_REDIRECT_URI=http://127.0.0.1:4174/auth/callback \
+          ./node_modules/.bin/vite dev --host 0.0.0.0 --port 4174 > /tmp/owasp-app.log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
+
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4174/login >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/owasp-app.log
+            echo "The local app did not become ready for the ZAP scan."
+            exit 1
+          fi
+
+          docker run --rm --network host \
+            -v "$PWD:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:4174/login -m 5 -I \
+            -J zap-report.json -r zap-report.html
+
       - name: Run tests
         run: npm test
 
@@ -73,3 +103,6 @@ jobs:
 
       - name: Build application
         run: npm run build
+
+      - name: Check dependencies for high and critical vulnerabilities (OWASP A06)
+        run: npm audit --audit-level=high

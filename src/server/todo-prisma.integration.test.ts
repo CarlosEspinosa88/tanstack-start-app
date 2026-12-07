@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../../generated/client'
 import {
   createBoardSubtask,
@@ -26,6 +27,16 @@ import { createBoardSharingRepository } from './board-sharing-prisma-repository'
 
 const databaseUrl = process.env.TEST_DATABASE_URL
 
+function createTestPrismaClient() {
+  if (!databaseUrl) {
+    throw new Error('TEST_DATABASE_URL must be set')
+  }
+
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: databaseUrl }),
+  })
+}
+
 test(
   'Prisma-backed todo workflows persist changes and enforce owner scoping',
   { skip: !databaseUrl },
@@ -34,9 +45,7 @@ test(
       return
     }
 
-    const prisma = new PrismaClient({
-      datasources: { db: { url: databaseUrl } },
-    })
+    const prisma = createTestPrismaClient()
     const userIds: string[] = []
 
     try {
@@ -465,9 +474,7 @@ test(
       return
     }
 
-    const prisma = new PrismaClient({
-      datasources: { db: { url: databaseUrl } },
-    })
+    const prisma = createTestPrismaClient()
     const userIds: string[] = []
 
     try {

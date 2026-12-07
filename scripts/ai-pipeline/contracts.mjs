@@ -52,6 +52,11 @@ export function validateIssueGate(issue) {
   return { ok: true, labels };
 }
 
+export async function transitionIssueLabels(issueNumber, addLabel, removeLabel, add, remove) {
+  await add(issueNumber, addLabel);
+  await remove(issueNumber, removeLabel);
+}
+
 export function assessPlan(plan, security) {
   const blockers = [];
   if (!plan || !security) {

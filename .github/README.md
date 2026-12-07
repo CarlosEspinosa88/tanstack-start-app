@@ -34,6 +34,7 @@ The existing `engineering-reverse-review.agent.md` is intentionally retained. It
 - Prompt files are manually invoked in compatible IDEs (for example, VS Code). They are not GitHub Actions workflows or shell commands.
 - Hooks execute commands in supported Copilot environments. Add active hooks only after reviewing their input/output contracts and testing both local and cloud behavior.
 - GitHub Actions enforce repository checks independently of an agent conversation.
+- CI runs CodeQL, `npm audit --audit-level=high`, and an OWASP ZAP baseline scan against the local app. These provide static, dependency, and passive dynamic signals; they do not prove full OWASP Top 10 coverage, and the ZAP scan does not authenticate to protected routes.
 
 See the GitHub Copilot documentation for [custom instructions](https://docs.github.com/en/copilot/concepts/prompting-and-context/custom-instructions), [custom agents](https://docs.github.com/en/copilot/concepts/agents/about-custom-agents), [agent skills](https://docs.github.com/en/copilot/concepts/agents/agent-skills), [prompt files](https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-files), and [hooks](https://docs.github.com/en/copilot/concepts/customizations/hooks).
 
