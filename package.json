@@ -29,7 +29,7 @@
     "@tanstack/react-router": "1.170.44",
     "@tanstack/react-start": "1.169.1",
     "cookie": "^1.0.2",
-    "dotenv": "^17.2.3",
+    "dotenv": "^18.0.10",
     "google-auth-library": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "8.23.1",
