@@ -67,9 +67,9 @@ jobs:
           GOOGLE_CLIENT_ID=ci-scan-client \
           GOOGLE_CLIENT_SECRET=ci-scan-secret \
           GOOGLE_REDIRECT_URI=http://127.0.0.1:4174/auth/callback \
-          npm run dev -- --host 0.0.0.0 --port 4174 > /tmp/owasp-app.log 2>&1 &
+          ./node_modules/.bin/vite dev --host 0.0.0.0 --port 4174 > /tmp/owasp-app.log 2>&1 &
           app_pid=$!
-          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
 
           ready=0
           for attempt in $(seq 1 60); do
