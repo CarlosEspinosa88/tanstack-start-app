@@ -27,7 +27,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@tanstack/react-router": "1.170.44",
-    "@tanstack/react-start": "1.169.1",
+    "@tanstack/react-start": "1.170.0",
     "cookie": "^1.0.2",
     "dotenv": "^17.2.3",
     "google-auth-library": "^9.0.0",
